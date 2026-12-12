@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.2 (2026-12-12)
+
+- Syntax errors name the file. Blast radius, layer checks, and dead exports match the December real-use test.
+
 ## 0.1.1 (2026-12-11)
 
 - New store title "Codebase Graph & Blast Radius · ArchLens", with a description and search keywords picked by what people type in each store.

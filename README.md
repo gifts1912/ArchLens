@@ -12,7 +12,7 @@ ArchLens runs 100% locally on Node.js >= 24 with zero cloud indexing or LLM toke
 
 - **Polyglot Static Indexer (`archlens_index`)**: Parses TypeScript, JavaScript, Python, Go, and Rust imports/exports, resolves `tsconfig.json` `paths` aliases, and extracts HTTP routes, SQL/ORM tables, and `*.test.*` coverage links.
 - **N-Hop Refactor Blast Radius (`archlens_blast_radius`)**: Computes reverse caller impact cones by hop distance for target files, exported symbols, or current git-diff paths, reporting affected routes, DB tables, covering tests, untested high-fan-in hotspots, and a `0..100` Blast Risk Score.
-- **Architecture Health Audit (`archlens_audit_architecture`)**: Runs Tarjan's strongly connected components (SCC) algorithm for circular dependency cycles, checks layer boundary rules (`ui -> db`, `core -> cli`), flags God modules, and detects dead unused exports.
+- **Architecture Health Audit (`archlens_audit_architecture`)**: Runs Tarjan's strongly connected components (SCC) algorithm for circular dependency cycles, checks layer boundary rules (`ui -> db`, `core -> cli`), flags God modules, and detects dead unused exports (an export no other file imports; a call inside the same file does not count, files of one Go package count as importing each other). Files that look malformed (unbalanced brackets) are named in the audit summary, because their imports and exports may be incomplete.
 - **Centrality Onboarding Tour (`archlens_onboarding_tour`)**: Computes PageRank centrality to generate a 5-step guided tour across entrypoints, routes, core engines, persistence, and tests.
 - **Local Visual Studio (`archlens_open`)**: Opens a `127.0.0.1` Studio with an interactive SVG Dependency & Cycle Graph, Blast Radius Cone Explorer, Architecture Audit tables, 1-click zero-setup demo (`?demo=1`), and `<archlens_brief>` copy for coding agents.
 
@@ -76,7 +76,7 @@ Add ArchLens directly to any MCP client (`mcp.json` / `.cursor/mcp.json` / `.mcp
 Optional environment variables:
 
 - `ARCHLENS_HOME`: Overrides local state directory (default `~/.archlens`).
-- `ARCHLENS_LOCALE`: Forces Studio and report language (`zh` or `en`).
+- `ARCHLENS_LOCALE`: Forces the edition (`zh` or `en`): Studio language, price and payment method. Without it the edition follows your system language and time zone. Tool results returned to agents (MCP/CLI JSON `summary`, `reason`) are always English; the Studio renders them in Chinese for `zh`.
 - `ARCHLENS_NO_BROWSER=1`: Disables auto-opening the browser when `archlens serve` starts.
 
 ## Pricing & Privacy

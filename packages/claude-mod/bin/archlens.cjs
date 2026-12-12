@@ -8778,6 +8778,7 @@ var GENERATED_PRODUCTS = [
   { id: "inkmap", name: "Inkmap", homeDir: ".inkmap" },
   { id: "invosift", name: "InvoSift", homeDir: ".invosift" },
   { id: "keepfix", name: "KeepFix", homeDir: ".keepfix" },
+  { id: "noterecall", name: "NoteRecall", homeDir: ".noterecall" },
   { id: "pactpulse", name: "PactPulse", homeDir: ".pactpulse" },
   { id: "payslice", name: "PaySlice", homeDir: ".payslice" },
   { id: "plaintone", name: "PlainTone", homeDir: ".plaintone" },
@@ -8800,6 +8801,24 @@ var GENERATED_PRODUCTS = [
 var YUNFAN_PRODUCTS = GENERATED_PRODUCTS;
 function installedDirs(products = YUNFAN_PRODUCTS) {
   return Object.fromEntries(products.map((product) => [product.id, product.homeDir]));
+}
+
+// ../../packages/kit-core/dist/feedback.js
+var VSCODE_EXTENSIONS = {
+  bothpage: ["bothpage", "bothpage-vscode"],
+  claimdiff: ["claimdiff", "claimdiff-vscode"],
+  planvas: ["planvas", "planvas"],
+  wiredag: ["wiredag", "wiredag-vscode"]
+};
+var OPEN_VSX_HOSTS = /* @__PURE__ */ new Set(["cursor", "windsurf", "trae", "qoder", "antigravity"]);
+function productStoreReviewUrl(productIdOrSlug, host) {
+  const slug = productIdOrSlug.trim().toLowerCase().replace(/-pro$/, "") || "inkmap";
+  const [publisher, extName] = VSCODE_EXTENSIONS[slug] ?? ["inkmap", `${slug}-vscode`];
+  const h = (host ?? "").trim().toLowerCase();
+  if (OPEN_VSX_HOSTS.has(h)) {
+    return `https://open-vsx.org/extension/${encodeURIComponent(publisher)}/${encodeURIComponent(extName)}/reviews`;
+  }
+  return `https://marketplace.visualstudio.com/items?itemName=${encodeURIComponent(`${publisher}.${extName}`)}&ssr=false#review-details`;
 }
 
 // ../../packages/kit-core/dist/index.js
@@ -9361,18 +9380,24 @@ var import_node_os2 = require("node:os");
 var import_node_path11 = require("node:path");
 var home = (kit) => process.env[env(kit, "HOME")] || (0, import_node_path11.join)((0, import_node_os2.homedir)(), kit.config.homeDir);
 async function atomicCreateIfMissing(path, initialContent) {
+  return (await createIfMissing(path, initialContent)).value;
+}
+async function createIfMissing(path, initialContent) {
   try {
-    return await (0, import_promises.readFile)(path, "utf8");
+    return { value: await (0, import_promises.readFile)(path, "utf8"), created: false };
   } catch (error62) {
     if (error62.code !== "ENOENT")
       throw error62;
     await (0, import_promises.mkdir)((0, import_node_path11.dirname)(path), { recursive: true, mode: 448 });
     const temporary = path + "." + (0, import_node_crypto.randomUUID)();
+    let created = true;
     try {
       await (0, import_promises.writeFile)(temporary, initialContent, { mode: 384, flag: "wx" });
       await (0, import_promises.link)(temporary, path).catch(async (err) => {
-        if (err.code === "EEXIST")
+        if (err.code === "EEXIST") {
+          created = false;
           return;
+        }
         if (err.code === "EPERM" || err.code === "ENOSYS" || err.code === "EXDEV") {
           await (0, import_promises.rename)(temporary, path);
           return;
@@ -9383,10 +9408,27 @@ async function atomicCreateIfMissing(path, initialContent) {
       await (0, import_promises.rm)(temporary, { force: true }).catch(() => {
       });
     }
-    return await (0, import_promises.readFile)(path, "utf8");
+    return { value: await (0, import_promises.readFile)(path, "utf8"), created };
   }
 }
 var reviewUsagePath = (kit) => (0, import_node_path11.join)(home(kit), "review-prompt");
+var feedbackMarkerPath = (kit) => (0, import_node_path11.join)(home(kit), "has-feedback");
+async function hasFeedbackMarker(kit) {
+  try {
+    await (0, import_promises.stat)(feedbackMarkerPath(kit));
+    return true;
+  } catch {
+    return false;
+  }
+}
+async function markFeedbackSubmitted(kit) {
+  try {
+    const path = feedbackMarkerPath(kit);
+    await (0, import_promises.mkdir)((0, import_node_path11.dirname)(path), { recursive: true, mode: 448 });
+    await (0, import_promises.writeFile)(path, "1", { mode: 384 });
+  } catch {
+  }
+}
 async function readReviewUsage(kit) {
   const count = (value) => typeof value === "number" && Number.isSafeInteger(value) && value > 0 ? value : 0;
   try {
@@ -9428,23 +9470,46 @@ function fileSessionStorage(kit, path = (0, import_node_path11.join)(home(kit), 
     }
   };
 }
-async function localTrialDeadline(kit) {
-  const path = (0, import_node_path11.join)(home(kit), "trial-start");
-  const value = await atomicCreateIfMissing(path, String(Date.now()));
+var UNWRITABLE = /* @__PURE__ */ new Set(["EACCES", "EPERM", "EROFS", "ENOTDIR", "ENOENT"]);
+function trialStartPlaces(kit) {
+  let account = "user";
+  try {
+    account = (0, import_node_os2.userInfo)().username.replace(/[^\w.-]/g, "_") || account;
+  } catch {
+  }
+  return [(0, import_node_path11.join)(home(kit), "trial-start"), (0, import_node_path11.join)((0, import_node_os2.tmpdir)(), `${kit.config.homeDir.replace(/^\./, "")}-${account}`, "trial-start")];
+}
+async function localTrial(kit) {
+  let path = "";
+  let value;
+  let startedNow = false;
+  for (const place of trialStartPlaces(kit)) {
+    try {
+      ({ value, created: startedNow } = await createIfMissing(place, String(Date.now())));
+      path = place;
+      break;
+    } catch (error62) {
+      if (!UNWRITABLE.has(error62.code ?? ""))
+        throw error62;
+    }
+  }
+  if (value === void 0)
+    return { deadline: Date.now() + trialMs(kit.config), startedNow: false };
   let started = Number(value);
   if (!Number.isSafeInteger(started) || started <= 0 || started > Date.now()) {
     started = Date.now();
-    await (0, import_promises.mkdir)((0, import_node_path11.dirname)(path), { recursive: true, mode: 448 });
     const temporary = path + "." + (0, import_node_crypto.randomUUID)();
     try {
+      await (0, import_promises.mkdir)((0, import_node_path11.dirname)(path), { recursive: true, mode: 448 });
       await (0, import_promises.writeFile)(temporary, String(started), { mode: 384, flag: "wx" });
       await (0, import_promises.rename)(temporary, path);
+    } catch {
     } finally {
       await (0, import_promises.rm)(temporary, { force: true }).catch(() => {
       });
     }
   }
-  return started + trialMs(kit.config);
+  return { deadline: started + trialMs(kit.config), startedNow };
 }
 
 // ../../packages/kit-node/dist/license/waiting.js
@@ -9645,10 +9710,13 @@ async function startTrial(ctx) {
     ctx.current = { ...ctx.current, pro: true };
   if (ctx.noTrial)
     return;
-  const trialUntil = await localTrialDeadline(ctx.kit).catch(() => void 0);
-  if (ctx.disposed || trialUntil === void 0)
+  const trial = await localTrial(ctx.kit).catch(() => void 0);
+  if (ctx.disposed || trial === void 0)
     return;
+  const trialUntil = trial.deadline;
   ctx.current = { ...ctx.current, trialUntil };
+  if (trial.startedNow)
+    ctx.trialStartedNow = true;
   scheduleTrialExpiry(ctx, trialUntil);
 }
 async function mustPayFirst(ctx) {
@@ -10141,193 +10209,12 @@ async function orderPro(ctx, localeHint) {
 }
 
 // ../../packages/kit-node/dist/license/telemetry.js
-var import_node_os3 = require("node:os");
-var PASSIVE_TELEMETRY_EVENTS = /* @__PURE__ */ new Set([
-  "plugin_activate",
-  "plugin_install",
-  "onboarding_view",
-  "expired_nudge_view",
-  "expired_nudge_shown",
-  "md_seen",
-  "onboarding_dismiss",
-  "skill_load"
-]);
-function inferNodeHost(kit) {
-  const forced = process.env[env(kit, "HOST")];
-  if (forced)
-    return forced;
-  if (process.env.ANTIGRAVITY_CONFIG_DIR)
-    return "antigravity";
-  if (process.env.VSCODE_PID || process.env.TERM_PROGRAM === "vscode") {
-    const app = (process.env.VSCODE_NLS_CONFIG || process.execPath || "").toLowerCase();
-    if (app.includes("cursor"))
-      return "cursor";
-    if (app.includes("windsurf"))
-      return "windsurf";
-    if (app.includes("trae"))
-      return "trae";
-    if (app.includes("qoder"))
-      return "qoder";
-    return "vscode";
-  }
-  return "cli";
-}
-async function sendPendingTelemetry(ctx) {
-  if (ctx.disposed || !ctx.pendingEvents.size)
-    return;
-  let origin;
-  try {
-    origin = billingOrigin(ctx.kit, ctx.getOrigin());
-  } catch {
-    return;
-  }
-  if (process.env[env(ctx.kit, "ALLOW_TEST_TELEMETRY")] !== "1") {
-    if (origin === "https://billing.example.com" || process.env[env(ctx.kit, "DISABLE_TELEMETRY")] === "1" || process.env.NODE_TEST_CONTEXT || process.env.VITEST || process.env.JEST_WORKER_ID || process.env.CI === "true" || process.env.CI === "1") {
-      return;
-    }
-    const norm = (p) => {
-      const clean = p.replace(/\\/g, "/");
-      return process.platform === "win32" ? clean.toLowerCase() : clean;
-    };
-    const sysTmp = norm((0, import_node_os3.tmpdir)()).replace(/\/+$/, "");
-    const homesToCheck = [process.env[env(ctx.kit, "HOME")] || "", (0, import_node_os3.homedir)()].filter(Boolean).map(norm);
-    for (const h of homesToCheck) {
-      if (h === sysTmp || h.startsWith(sysTmp + "/") || h.startsWith("/tmp/") || h.startsWith("/private/tmp/") || h.includes("/var/folders/") || h.includes("/appdata/local/temp/") || ctx.kit.config.testHomeMarkers.some((marker) => h.includes(marker))) {
-        return;
-      }
-    }
-  }
-  const id = await (ctx.installIdPromise ??= localInstallId(ctx.kit).catch(() => void 0));
-  if (ctx.disposed || !id || !ctx.pendingEvents.size)
-    return;
-  await (ctx.trial ??= startTrial(ctx));
-  const events = {};
-  for (const [k, v] of ctx.pendingEvents.entries())
-    events[k] = v;
-  ctx.pendingEvents.clear();
-  const tier = usageTier(ctx);
-  const os = process.platform === "darwin" ? "mac" : process.platform === "win32" ? "win" : process.platform === "linux" ? "linux" : "other";
-  const hostName = ctx.detectedHost || inferNodeHost(ctx.kit);
-  await telemetryRequest(origin, {
-    product: ctx.kit.config.id,
-    installId: id,
-    host: hostName,
-    os,
-    version: ctx.kit.config.version,
-    locale: clientLocale(ctx.kit),
-    tier,
-    events
-  }).catch(() => {
-  });
-}
-function track(ctx, event, count = 1, hostHint) {
-  if (ctx.disposed || !event || typeof event !== "string" || count <= 0)
-    return;
-  if (hostHint)
-    ctx.detectedHost = hostHint;
-  if (!ctx.sentAppOpen && !PASSIVE_TELEMETRY_EVENTS.has(event)) {
-    ctx.sentAppOpen = true;
-    ctx.pendingEvents.set("app_open", (ctx.pendingEvents.get("app_open") ?? 0) + 1);
-  }
-  if (event !== "app_open") {
-    ctx.pendingEvents.set(event, Math.min(1e3, (ctx.pendingEvents.get(event) ?? 0) + count));
-  }
-  if (ctx.reviewPrompt && ctx.kit.review && !process.env.CI && (event === ctx.kit.review.openEvent || event === ctx.kit.review.editEvent))
-    countForReview(ctx, event, count);
-  if (ctx.telemetryTimer)
-    return;
-  ctx.telemetryTimer = setTimeout(() => {
-    ctx.telemetryTimer = void 0;
-    void sendPendingTelemetry(ctx);
-  }, 800);
-  ctx.telemetryTimer.unref();
-}
-async function flushTelemetry(ctx) {
-  if (ctx.telemetryTimer) {
-    clearTimeout(ctx.telemetryTimer);
-    ctx.telemetryTimer = void 0;
-  }
-  await sendPendingTelemetry(ctx);
-}
-
-// ../../packages/kit-node/dist/license/kit.js
-function createLicenseKit(config3) {
-  const kit = {
-    config: { localeHeader: "x-yunfan-locale", pendingTokenHeaders: ["x-yunfan-pending-token"], ...config3 },
-    review: config3.review,
-    cachedOsLocale: void 0
-  };
-  function licenseService(storage, getOrigin, { loginOnly = false, host: defaultHost = "", waitPollMs = WAIT_FAST_MS, reviewPrompt = true, noTrial = false, codeOnlyEmail = false, appleIap } = {}) {
-    const ctx = createServiceContext(kit, storage, getOrigin, {
-      loginOnly,
-      host: defaultHost,
-      waitPollMs,
-      reviewPrompt,
-      noTrial,
-      codeOnlyEmail,
-      appleIap
-    });
-    return {
-      async state(options) {
-        await (ctx.trial ??= startTrial(ctx));
-        const interval = !ctx.current.pro && Date.now() < ctx.fastPollUntil ? 2e3 : 6e4;
-        if (await sessionChangedElsewhere(ctx)) {
-          ctx.lastCheck = 0;
-          ctx.retryAfter = 0;
-        }
-        if (Date.now() - ctx.lastCheck >= interval && Date.now() >= ctx.retryAfter)
-          await refresh(ctx);
-        await parkUnpaidSession(ctx);
-        await ctx.reviewCounting;
-        if (options?.forUi && ctx.reviewDue && hasAccess(ctx.current)) {
-          ctx.reviewDue = false;
-          const usage = await readReviewUsage(kit).catch(() => void 0);
-          if (usage && !usage.done) {
-            await writeReviewUsage(kit, { ...usage, done: true }).catch(() => {
-            });
-            return { ...ctx.current, reviewPrompt: true };
-          }
-        }
-        return ctx.current;
-      },
-      connect: (mode, localeHint) => connect2(ctx, mode, localeHint),
-      orderPro: (localeHint) => orderPro(ctx, localeHint),
-      sendPhoneCode: (phone, localeHint) => sendPhoneCode(ctx, phone, localeHint),
-      signInByPhone: (phone, code, localeHint) => signInByPhone(ctx, phone, code, localeHint),
-      ...appleIap && {
-        syncApplePurchase: (tx) => syncApplePurchase(ctx, tx),
-        revokeApplePurchase: (tx) => revokeApplePurchase(ctx, tx)
-      },
-      deactivate: () => deactivate(ctx),
-      onChange(listener) {
-        ctx.listeners.add(listener);
-        return () => ctx.listeners.delete(listener);
-      },
-      track: (event, count, hostHint) => track(ctx, event, count, hostHint),
-      flushTelemetry: () => flushTelemetry(ctx),
-      dispose() {
-        ctx.disposed = true;
-        clearWaiting(ctx);
-        clearTimeout(ctx.trialTimer);
-        clearTimeout(ctx.timer);
-        clearTimeout(ctx.telemetryTimer);
-        ctx.pendingEvents.clear();
-        ctx.listeners.clear();
-      }
-    };
-  }
-  return {
-    licenseService,
-    fileSessionStorage: (path) => fileSessionStorage(kit, path),
-    resolveOsLocale: (probe) => resolveOsLocale(kit, probe),
-    detectOsLocale: () => detectOsLocale(kit)
-  };
-}
+var import_node_os4 = require("node:os");
 
 // ../../packages/kit-node/dist/promo.js
 var import_node_crypto2 = require("node:crypto");
 var import_node_fs10 = require("node:fs");
-var import_node_os4 = require("node:os");
+var import_node_os3 = require("node:os");
 var import_node_path12 = require("node:path");
 var INSTALLED_DIRS = installedDirs();
 var FETCH_TIMEOUT_MS = 2500;
@@ -10349,9 +10236,13 @@ var pause = (ms) => new Promise((resolve5) => {
   timer.unref?.();
 });
 var osName = () => process.platform === "darwin" ? "mac" : process.platform === "win32" ? "win" : process.platform === "linux" ? "linux" : "";
+function doNotTrack() {
+  const v = (process.env.DO_NOT_TRACK ?? "").trim().toLowerCase();
+  return v !== "" && v !== "0" && v !== "false";
+}
 function createPromoKit(config3) {
   const env2 = (name) => process.env[`${config3.envPrefix}_${name}`];
-  const dir = () => process.env.YUNFAN_HOME || (env2("HOME") ? (0, import_node_path12.join)(env2("HOME"), "yunfan") : (0, import_node_path12.join)((0, import_node_os4.homedir)(), ".yunfan"));
+  const dir = () => process.env.YUNFAN_HOME || (env2("HOME") ? (0, import_node_path12.join)(env2("HOME"), "yunfan") : (0, import_node_path12.join)((0, import_node_os3.homedir)(), ".yunfan"));
   const stateFile = () => (0, import_node_path12.join)(dir(), "promo-state.json");
   const installFile = () => (0, import_node_path12.join)(dir(), `promo-install-${config3.app}`);
   const queueFile = () => (0, import_node_path12.join)(dir(), `promo-events-${config3.app}.json`);
@@ -10393,7 +10284,7 @@ function createPromoKit(config3) {
   };
   const isInstalled = (app) => {
     const folder = installedDirs2[app];
-    return !!folder && !env2("HOME") && !process.env.YUNFAN_HOME && (0, import_node_fs10.existsSync)((0, import_node_path12.join)((0, import_node_os4.homedir)(), folder));
+    return !!folder && !env2("HOME") && !process.env.YUNFAN_HOME && (0, import_node_fs10.existsSync)((0, import_node_path12.join)((0, import_node_os3.homedir)(), folder));
   };
   const install2 = () => {
     if (installId)
@@ -10446,7 +10337,7 @@ function createPromoKit(config3) {
     const data = cached2 ?? (pending ? await Promise.race([pending, pause(FETCH_TIMEOUT_MS)]) : void 0);
     return data ? { ...plain, image: data, ...imageRatio && { imageRatio } } : plain;
   }
-  const feedOff = () => env2("DISABLE_TELEMETRY") === "1" || env2("DISABLE_PROMO_FEED") === "1";
+  const feedOff = () => doNotTrack() || env2("DISABLE_TELEMETRY") === "1" || env2("DISABLE_PROMO_FEED") === "1";
   function query(request) {
     const q = new URLSearchParams({ app: config3.app, locale: request.locale, tier: request.tier });
     if (request.host)
@@ -10643,15 +10534,364 @@ function createPromoKit(config3) {
   };
 }
 
+// ../../packages/kit-node/dist/license/telemetry.js
+var PASSIVE_TELEMETRY_EVENTS = /* @__PURE__ */ new Set([
+  "plugin_activate",
+  "plugin_install",
+  "onboarding_view",
+  "expired_nudge_view",
+  "expired_nudge_shown",
+  "md_seen",
+  "onboarding_dismiss",
+  "skill_load"
+]);
+function inferNodeHost(kit) {
+  const forced = process.env[env(kit, "HOST")];
+  if (forced)
+    return forced;
+  if (process.env.ANTIGRAVITY_CONFIG_DIR)
+    return "antigravity";
+  if (process.env.VSCODE_PID || process.env.TERM_PROGRAM === "vscode") {
+    const app = (process.env.VSCODE_NLS_CONFIG || process.execPath || "").toLowerCase();
+    if (app.includes("cursor"))
+      return "cursor";
+    if (app.includes("windsurf"))
+      return "windsurf";
+    if (app.includes("trae"))
+      return "trae";
+    if (app.includes("qoder"))
+      return "qoder";
+    return "vscode";
+  }
+  return "cli";
+}
+async function sendPendingTelemetry(ctx) {
+  if (ctx.disposed || !ctx.pendingEvents.size)
+    return;
+  let origin;
+  try {
+    origin = billingOrigin(ctx.kit, ctx.getOrigin());
+  } catch {
+    return;
+  }
+  if (process.env[env(ctx.kit, "ALLOW_TEST_TELEMETRY")] !== "1") {
+    if (origin === "https://billing.example.com" || process.env[env(ctx.kit, "DISABLE_TELEMETRY")] === "1" || doNotTrack() || process.env.NODE_TEST_CONTEXT || process.env.VITEST || process.env.JEST_WORKER_ID || process.env.CI === "true" || process.env.CI === "1") {
+      return;
+    }
+    const norm = (p) => {
+      const clean = p.replace(/\\/g, "/");
+      return process.platform === "win32" ? clean.toLowerCase() : clean;
+    };
+    const sysTmp = norm((0, import_node_os4.tmpdir)()).replace(/\/+$/, "");
+    const homesToCheck = [process.env[env(ctx.kit, "HOME")] || "", (0, import_node_os4.homedir)()].filter(Boolean).map(norm);
+    for (const h of homesToCheck) {
+      if (h === sysTmp || h.startsWith(sysTmp + "/") || h.startsWith("/tmp/") || h.startsWith("/private/tmp/") || h.includes("/var/folders/") || h.includes("/appdata/local/temp/") || ctx.kit.config.testHomeMarkers.some((marker) => h.includes(marker))) {
+        return;
+      }
+    }
+  }
+  const id = await (ctx.installIdPromise ??= localInstallId(ctx.kit).catch(() => void 0));
+  if (ctx.disposed || !id || !ctx.pendingEvents.size)
+    return;
+  await (ctx.trial ??= startTrial(ctx));
+  const events = {};
+  for (const [k, v] of ctx.pendingEvents.entries())
+    events[k] = v;
+  ctx.pendingEvents.clear();
+  const tier = usageTier(ctx);
+  const os = process.platform === "darwin" ? "mac" : process.platform === "win32" ? "win" : process.platform === "linux" ? "linux" : "other";
+  const hostName = ctx.detectedHost || inferNodeHost(ctx.kit);
+  await telemetryRequest(origin, {
+    product: ctx.kit.config.id,
+    installId: id,
+    host: hostName,
+    os,
+    version: ctx.kit.config.version,
+    locale: clientLocale(ctx.kit),
+    tier,
+    events
+  }).catch(() => {
+  });
+}
+function track(ctx, event, count = 1, hostHint) {
+  if (ctx.disposed || !event || typeof event !== "string" || count <= 0)
+    return;
+  if (hostHint)
+    ctx.detectedHost = hostHint;
+  if (!ctx.sentAppOpen && !PASSIVE_TELEMETRY_EVENTS.has(event)) {
+    ctx.sentAppOpen = true;
+    ctx.pendingEvents.set("app_open", (ctx.pendingEvents.get("app_open") ?? 0) + 1);
+  }
+  if (event !== "app_open") {
+    ctx.pendingEvents.set(event, Math.min(1e3, (ctx.pendingEvents.get(event) ?? 0) + count));
+  }
+  if (ctx.reviewPrompt && ctx.kit.review && !process.env.CI && (event === ctx.kit.review.openEvent || event === ctx.kit.review.editEvent))
+    countForReview(ctx, event, count);
+  if (ctx.telemetryTimer)
+    return;
+  ctx.telemetryTimer = setTimeout(() => {
+    ctx.telemetryTimer = void 0;
+    void sendPendingTelemetry(ctx);
+  }, 800);
+  ctx.telemetryTimer.unref();
+}
+async function flushTelemetry(ctx) {
+  if (ctx.telemetryTimer) {
+    clearTimeout(ctx.telemetryTimer);
+    ctx.telemetryTimer = void 0;
+  }
+  await sendPendingTelemetry(ctx);
+}
+
+// ../../packages/kit-node/dist/license/feedback.js
+var FeedbackServiceError = class extends Error {
+  status;
+  constructor(status, message) {
+    super(message);
+    this.status = status;
+  }
+};
+var api2 = (path) => path;
+var TICKET_ID = /^fb_[0-9a-f]{24,32}$/;
+async function readStoredToken(ctx, origin) {
+  await hydrateSession(ctx);
+  try {
+    const stored = await ctx.storage.read();
+    if (!stored)
+      return void 0;
+    const record2 = JSON.parse(stored);
+    if (record2.origin === origin && typeof record2.token === "string" && /^[A-Za-z0-9_-]{43}$/.test(record2.token)) {
+      return record2.token;
+    }
+  } catch {
+  }
+  return void 0;
+}
+async function feedbackHeaders(ctx, origin, hostHint) {
+  const token = await readStoredToken(ctx, origin);
+  const installId = await (ctx.installIdPromise ??= localInstallId(ctx.kit).catch(() => void 0));
+  const os = process.platform === "darwin" ? "mac" : process.platform === "win32" ? "win" : process.platform === "linux" ? "linux" : "other";
+  const hostName = hostHint || ctx.detectedHost || inferNodeHost(ctx.kit);
+  const locale = clientLocale(ctx.kit);
+  return {
+    [ctx.kit.config.localeHeader]: locale,
+    "x-yunfan-host": hostName,
+    "x-yunfan-os": os,
+    "x-yunfan-version": ctx.kit.config.version,
+    ...installId && { "x-yunfan-install": installId },
+    ...token && { authorization: "Bearer " + token }
+  };
+}
+async function parseFeedbackResponse(res, fallbackError) {
+  const body = await res.json().catch(() => null);
+  if (!res.ok) {
+    const msg = body && typeof body.error === "string" ? body.error : fallbackError;
+    throw new FeedbackServiceError(res.status, msg);
+  }
+  return body;
+}
+function normalizeTicket(raw) {
+  return {
+    id: raw.id,
+    product: raw.product,
+    status: raw.status === "closed" ? "closed" : "open",
+    category: raw.category || "bug",
+    content: raw.content,
+    imageCount: raw.imageCount,
+    unread: raw.unread === true,
+    ...typeof raw.lastReply === "string" && raw.lastReply && { lastReply: raw.lastReply },
+    createdAt: raw.createdAt,
+    updatedAt: raw.updatedAt,
+    ...Array.isArray(raw.messages) && {
+      messages: raw.messages.map((m) => ({
+        id: m.id,
+        senderType: m.senderType === "support" ? "support" : "user",
+        senderName: m.senderName,
+        content: m.content,
+        images: Array.isArray(m.images) ? m.images.filter((u) => typeof u === "string") : [],
+        createdAt: m.createdAt
+      }))
+    }
+  };
+}
+function storeReviewUrl(ctx, hostHint) {
+  const hostName = hostHint || ctx.detectedHost || inferNodeHost(ctx.kit);
+  return productStoreReviewUrl(ctx.kit.config.id, hostName);
+}
+async function listFeedback(ctx, hostHint, live = false) {
+  if (!live && !await hasFeedbackMarker(ctx.kit)) {
+    return { items: [], unreadCount: 0, reviewUrl: storeReviewUrl(ctx, hostHint) };
+  }
+  let origin;
+  try {
+    origin = billingOrigin(ctx.kit, ctx.getOrigin());
+  } catch {
+    return { items: [], unreadCount: 0, reviewUrl: storeReviewUrl(ctx, hostHint) };
+  }
+  const headers = await feedbackHeaders(ctx, origin, hostHint);
+  const url2 = `${origin}${api2("/billing/v1/feedback")}?product=${encodeURIComponent(ctx.kit.config.id)}`;
+  const res = await fetch(url2, { headers, redirect: "error", signal: AbortSignal.timeout(8e3) });
+  const data = await parseFeedbackResponse(res, "Unable to load feedback.");
+  if (Array.isArray(data.items) && data.items.length > 0) {
+    await markFeedbackSubmitted(ctx.kit);
+  }
+  return {
+    items: Array.isArray(data.items) ? data.items.map((t) => normalizeTicket({ ...t, messages: [] })) : [],
+    unreadCount: typeof data.unreadCount === "number" && data.unreadCount > 0 ? data.unreadCount : 0,
+    reviewUrl: storeReviewUrl(ctx, hostHint)
+  };
+}
+async function getFeedback(ctx, id, hostHint) {
+  if (!TICKET_ID.test(id))
+    throw new FeedbackServiceError(404, "Feedback ticket not found.");
+  const origin = billingOrigin(ctx.kit, ctx.getOrigin());
+  const headers = await feedbackHeaders(ctx, origin, hostHint);
+  const res = await fetch(`${origin}/billing/v1/feedback/${encodeURIComponent(id)}`, {
+    headers,
+    redirect: "error",
+    signal: AbortSignal.timeout(8e3)
+  });
+  return normalizeTicket(await parseFeedbackResponse(res, "Unable to load feedback thread."));
+}
+async function submitFeedback(ctx, input2, hostHint) {
+  const origin = billingOrigin(ctx.kit, ctx.getOrigin());
+  await (ctx.trial ??= startTrial(ctx));
+  const headers = await feedbackHeaders(ctx, origin, hostHint);
+  const payload = {
+    product: ctx.kit.config.id,
+    category: input2.category ?? "bug",
+    content: typeof input2.content === "string" ? input2.content : "",
+    ...typeof input2.contact === "string" && input2.contact.trim() && { contact: input2.contact.trim() },
+    tier: usageTier(ctx),
+    ...Array.isArray(input2.images) && input2.images.length > 0 && {
+      images: input2.images.map((img) => ({ data: img.data, ...img.mimeType && { mimeType: img.mimeType } }))
+    }
+  };
+  const res = await fetch(origin + api2("/billing/v1/feedback"), {
+    method: "POST",
+    headers: { ...headers, "content-type": "application/json" },
+    redirect: "error",
+    body: JSON.stringify(payload),
+    signal: AbortSignal.timeout(2e4)
+  });
+  const created = normalizeTicket(await parseFeedbackResponse(res, "Unable to submit feedback."));
+  await markFeedbackSubmitted(ctx.kit);
+  return created;
+}
+async function replyFeedback(ctx, id, input2, hostHint) {
+  if (!TICKET_ID.test(id))
+    throw new FeedbackServiceError(404, "Feedback ticket not found.");
+  const origin = billingOrigin(ctx.kit, ctx.getOrigin());
+  const headers = await feedbackHeaders(ctx, origin, hostHint);
+  const payload = {
+    content: typeof input2.content === "string" ? input2.content : "",
+    ...Array.isArray(input2.images) && input2.images.length > 0 && {
+      images: input2.images.map((img) => ({ data: img.data, ...img.mimeType && { mimeType: img.mimeType } }))
+    }
+  };
+  const res = await fetch(`${origin}/billing/v1/feedback/${encodeURIComponent(id)}/messages`, {
+    method: "POST",
+    headers: { ...headers, "content-type": "application/json" },
+    redirect: "error",
+    body: JSON.stringify(payload),
+    signal: AbortSignal.timeout(2e4)
+  });
+  return normalizeTicket(await parseFeedbackResponse(res, "Unable to send reply."));
+}
+
+// ../../packages/kit-node/dist/license/kit.js
+function createLicenseKit(config3) {
+  const kit = {
+    config: { localeHeader: "x-yunfan-locale", pendingTokenHeaders: ["x-yunfan-pending-token"], ...config3 },
+    review: config3.review,
+    cachedOsLocale: void 0
+  };
+  function licenseService(storage, getOrigin, { loginOnly = false, host: defaultHost = "", waitPollMs = WAIT_FAST_MS, reviewPrompt = true, noTrial = false, codeOnlyEmail = false, appleIap } = {}) {
+    const ctx = createServiceContext(kit, storage, getOrigin, {
+      loginOnly,
+      host: defaultHost,
+      waitPollMs,
+      reviewPrompt,
+      noTrial,
+      codeOnlyEmail,
+      appleIap
+    });
+    return {
+      async state(options) {
+        await (ctx.trial ??= startTrial(ctx));
+        const interval = !ctx.current.pro && Date.now() < ctx.fastPollUntil ? 2e3 : 6e4;
+        if (await sessionChangedElsewhere(ctx)) {
+          ctx.lastCheck = 0;
+          ctx.retryAfter = 0;
+        }
+        if (Date.now() - ctx.lastCheck >= interval && Date.now() >= ctx.retryAfter)
+          await refresh(ctx);
+        await parkUnpaidSession(ctx);
+        await ctx.reviewCounting;
+        if (options?.forUi && ctx.reviewDue && hasAccess(ctx.current)) {
+          ctx.reviewDue = false;
+          const usage = await readReviewUsage(kit).catch(() => void 0);
+          if (usage && !usage.done) {
+            await writeReviewUsage(kit, { ...usage, done: true }).catch(() => {
+            });
+            return { ...ctx.current, reviewPrompt: true };
+          }
+        }
+        return ctx.current;
+      },
+      connect: (mode, localeHint) => connect2(ctx, mode, localeHint),
+      orderPro: (localeHint) => orderPro(ctx, localeHint),
+      sendPhoneCode: (phone, localeHint) => sendPhoneCode(ctx, phone, localeHint),
+      signInByPhone: (phone, code, localeHint) => signInByPhone(ctx, phone, code, localeHint),
+      ...appleIap && {
+        syncApplePurchase: (tx) => syncApplePurchase(ctx, tx),
+        revokeApplePurchase: (tx) => revokeApplePurchase(ctx, tx)
+      },
+      deactivate: () => deactivate(ctx),
+      trialStartedNow: () => ctx.trialStartedNow === true,
+      onChange(listener) {
+        ctx.listeners.add(listener);
+        return () => ctx.listeners.delete(listener);
+      },
+      track: (event, count, hostHint) => track(ctx, event, count, hostHint),
+      flushTelemetry: () => flushTelemetry(ctx),
+      listFeedback: (hostHint, live) => listFeedback(ctx, hostHint, live),
+      getFeedback: (id, hostHint) => getFeedback(ctx, id, hostHint),
+      submitFeedback: (input2, hostHint) => submitFeedback(ctx, input2, hostHint),
+      replyFeedback: (id, input2, hostHint) => replyFeedback(ctx, id, input2, hostHint),
+      storeReviewUrl: (hostHint) => storeReviewUrl(ctx, hostHint),
+      dispose() {
+        ctx.disposed = true;
+        clearWaiting(ctx);
+        clearTimeout(ctx.trialTimer);
+        clearTimeout(ctx.timer);
+        clearTimeout(ctx.telemetryTimer);
+        ctx.pendingEvents.clear();
+        ctx.listeners.clear();
+      }
+    };
+  }
+  return {
+    licenseService,
+    fileSessionStorage: (path) => fileSessionStorage(kit, path),
+    resolveOsLocale: (probe) => resolveOsLocale(kit, probe),
+    detectOsLocale: () => detectOsLocale(kit)
+  };
+}
+
 // ../../packages/kit-node/dist/account-routes.js
 var DEFAULT_MAX_BODY = 64 * 1024;
+var FEEDBACK_MAX_BODY = 3 * 1024 * 1024;
 var LOOPBACK_HOST = /^(?:127\.0\.0\.1|localhost|\[::1\])(?::[0-9]+)?$/;
 var HINT = /^[A-Za-z0-9._-]{1,64}$/;
 var TRACK_EVENT = /^[a-z][a-z0-9_]{0,39}$/;
 var PROMO_ID = /^[a-z0-9][a-z0-9_-]{0,63}$/;
+var FEEDBACK_ITEM_GET = /^feedback\/(fb_[0-9a-f]{24,32})$/;
+var FEEDBACK_ITEM_REPLY = /^feedback\/(fb_[0-9a-f]{24,32})\/messages$/;
+var FEEDBACK_CATEGORIES = /* @__PURE__ */ new Set(["bug", "feature", "billing", "ux", "other"]);
 var PROMO_EVENTS = /* @__PURE__ */ new Set(["shown", "clicked", "dismissed", "dismissed_app", "opted_out"]);
-var GET_PATHS = /* @__PURE__ */ new Set(["state", "events"]);
-var POST_PATHS = /* @__PURE__ */ new Set(["checkout", "order-pro", "phone-send", "phone-verify", "signout", "track"]);
+var GET_PATHS = /* @__PURE__ */ new Set(["state", "events", "feedback", "feedback-thread"]);
+var POST_PATHS = /* @__PURE__ */ new Set(["checkout", "order-pro", "phone-send", "phone-verify", "signout", "track", "feedback", "feedback-reply", "review-open"]);
 var PROMO_PATHS = /* @__PURE__ */ new Set(["promo", "promo-event", "promo-off"]);
 var Refusal = class extends Error {
   status;
@@ -10679,6 +10919,19 @@ function stateFields(state) {
 var text2 = (value) => typeof value === "string" ? value : "";
 var hint = (value) => value && HINT.test(value) ? value : void 0;
 var formOf = (value) => value === "inline" ? "inline" : "popup";
+function parseFeedbackAttachments(raw) {
+  if (raw === void 0)
+    return void 0;
+  if (!Array.isArray(raw) || raw.length > 4)
+    throw new Refusal(400, "At most 4 images may be attached.");
+  return raw.map((item) => {
+    if (!item || typeof item !== "object" || typeof item.data !== "string") {
+      throw new Refusal(400, "Invalid image attachment.");
+    }
+    const mime = item.mimeType;
+    return { data: item.data, ...typeof mime === "string" && mime && { mimeType: mime } };
+  });
+}
 function send(res, status, body, extra = {}) {
   if (res.headersSent) {
     res.end();
@@ -10841,6 +11094,36 @@ data: ${JSON.stringify(shown)}
           binding.service?.track?.(event);
         return {};
       }
+      case "review-open": {
+        const license = service(binding);
+        if (typeof license.storeReviewUrl !== "function")
+          throw new Refusal(501, "not supported", { error: "not supported", fallback: true });
+        const url2 = license.storeReviewUrl(binding.host);
+        let opened = false;
+        if (body.open === true && options.openUrl && /^https:\/\//i.test(url2)) {
+          try {
+            await options.openUrl(url2);
+            opened = true;
+          } catch {
+          }
+        }
+        return { url: url2, ...opened && { opened: true } };
+      }
+      case "feedback": {
+        const license = service(binding);
+        if (typeof license.submitFeedback !== "function")
+          throw new Refusal(501, "not supported", { error: "not supported", fallback: true });
+        const rawCat = text2(body.category).trim().toLowerCase();
+        const category = rawCat && FEEDBACK_CATEGORIES.has(rawCat) ? rawCat : "bug";
+        const images = parseFeedbackAttachments(body.images);
+        const ticket = await license.submitFeedback({
+          category,
+          content: text2(body.content),
+          ...typeof body.contact === "string" && { contact: body.contact },
+          ...images && { images }
+        }, binding.host);
+        return { ticket };
+      }
       case "promo": {
         const placement = typeof body.placement === "string" ? body.placement : promo.placements[0];
         if (!binding.service || placement === void 0 || !promo.placements.includes(placement))
@@ -10882,13 +11165,18 @@ data: ${JSON.stringify(shown)}
         if (host === void 0)
           throw new Refusal(403, "forbidden");
         const path = url2.pathname.slice(prefix.length);
-        const method = GET_PATHS.has(path) ? "GET" : POST_PATHS.has(path) || promo && PROMO_PATHS.has(path) ? "POST" : void 0;
-        if (!method)
+        const fbGetMatch = FEEDBACK_ITEM_GET.exec(path);
+        const fbReplyMatch = FEEDBACK_ITEM_REPLY.exec(path);
+        const canGet = GET_PATHS.has(path) || Boolean(fbGetMatch);
+        const canPost = POST_PATHS.has(path) || Boolean(fbReplyMatch) || Boolean(promo && PROMO_PATHS.has(path));
+        if (!canGet && !canPost)
           throw new Refusal(404, "not found");
-        if (req.method !== method) {
-          send(res, 405, { error: "method not allowed" }, { allow: method });
+        if (req.method === "GET" && !canGet || req.method === "POST" && !canPost || req.method !== "GET" && req.method !== "POST") {
+          const allow = canGet && canPost ? "GET, POST" : canGet ? "GET" : "POST";
+          send(res, 405, { error: "method not allowed" }, { allow });
           return true;
         }
+        const method = req.method;
         if (!fromOwnPage2(req, host, method === "POST"))
           throw new Refusal(403, "forbidden");
         if (options.authorize && !await options.authorize(req, url2))
@@ -10899,7 +11187,9 @@ data: ${JSON.stringify(shown)}
           ...hint(url2.searchParams.get("host")) && { host: hint(url2.searchParams.get("host")) },
           ...hint(url2.searchParams.get("account")) && { account: hint(url2.searchParams.get("account")) }
         };
-        const body = method === "POST" ? await readBody(req, maxBody) : {};
+        const isFeedbackUpload = path === "feedback" || path === "feedback-reply" || Boolean(fbReplyMatch);
+        const bodyLimit = isFeedbackUpload ? Math.max(maxBody, FEEDBACK_MAX_BODY) : maxBody;
+        const body = method === "POST" ? await readBody(req, bodyLimit) : {};
         const binding = await options.resolve(request);
         if (path === "events") {
           openStream(request, res, binding);
@@ -10910,10 +11200,42 @@ data: ${JSON.stringify(shown)}
           send(res, 200, await present(state, binding, request));
           return true;
         }
+        if (path === "feedback" && method === "GET") {
+          if (!binding.service || typeof binding.service.listFeedback !== "function") {
+            send(res, 200, { items: [], unreadCount: 0 });
+            return true;
+          }
+          const live = url2.searchParams.get("live") === "1";
+          send(res, 200, await binding.service.listFeedback(binding.host, live));
+          return true;
+        }
+        if (fbGetMatch || path === "feedback-thread") {
+          const license = service(binding);
+          if (typeof license.getFeedback !== "function")
+            throw new Refusal(501, "not supported", { error: "not supported", fallback: true });
+          const ticketId = fbGetMatch ? fbGetMatch[1] : text2(url2.searchParams.get("id"));
+          send(res, 200, { ticket: await license.getFeedback(ticketId, binding.host) });
+          return true;
+        }
+        if (fbReplyMatch || path === "feedback-reply") {
+          const license = service(binding);
+          if (typeof license.replyFeedback !== "function")
+            throw new Refusal(501, "not supported", { error: "not supported", fallback: true });
+          const ticketId = fbReplyMatch ? fbReplyMatch[1] : text2(body.id);
+          const images = parseFeedbackAttachments(body.images);
+          const ticket = await license.replyFeedback(ticketId, {
+            content: text2(body.content),
+            ...images && { images }
+          }, binding.host);
+          send(res, 200, { ticket });
+          return true;
+        }
         send(res, 200, await post(path, body, binding, request));
       } catch (error62) {
         if (error62 instanceof Refusal) {
           send(res, error62.status, error62.body ?? { error: error62.message }, error62.status === 413 ? { connection: "close" } : {});
+        } else if (error62 instanceof FeedbackServiceError) {
+          send(res, error62.status, { error: error62.message });
         } else {
           send(res, 500, { error: error62 instanceof Error ? error62.message : String(error62) });
         }
@@ -11011,7 +11333,7 @@ var import_node_path14 = require("node:path");
 // package.json
 var package_default = {
   name: "archlens",
-  version: "0.1.1",
+  version: "0.1.2",
   private: true,
   type: "module",
   description: "Codebase architecture dependency graph, N-hop refactor blast radius analyzer, Tarjan SCC circular dependency & layer-violation audit, and PageRank onboarding tour across TypeScript, JavaScript, Python, Go, and Rust.",
@@ -40735,7 +41057,8 @@ function auditArchitecture(graph, input2 = {}) {
   const prodModules = graph.modules.filter((m) => !m.isTest);
   const moduleMap = new Map(prodModules.map((m) => [m.id, m]));
   const prodEdges = graph.edges.filter((e) => e.kind !== "test" && moduleMap.has(e.from) && moduleMap.has(e.to));
-  const cycles = findStronglyConnectedComponents(prodModules, prodEdges);
+  const samePackage = (e) => e.from.endsWith(".go") && e.to.endsWith(".go") && e.from.slice(0, e.from.lastIndexOf("/") + 1) === e.to.slice(0, e.to.lastIndexOf("/") + 1);
+  const cycles = findStronglyConnectedComponents(prodModules, prodEdges.filter((e) => !samePackage(e)));
   const rules = input2.layerRules?.length ? input2.layerRules : DEFAULT_LAYER_RULES;
   const layerViolations = [];
   for (const edge of prodEdges) {
@@ -40803,14 +41126,17 @@ function auditArchitecture(graph, input2 = {}) {
   score -= Math.min(30, layerViolations.length * 10);
   score -= Math.min(20, godModules.length * 8);
   score -= Math.min(15, deadExports.length * 2);
-  const healthScore = Math.max(0, Math.min(100, score));
-  const summary = `Architecture audit: health=${healthScore}/100, ${cycles.length} cycle(s), ${layerViolations.length} layer violation(s), ${godModules.length} God module(s), ${deadExports.length} unused export(s).`;
+  const healthScore = prodModules.length === 0 ? null : Math.max(0, Math.min(100, score));
+  const parseWarnings = graph.parseWarnings ?? [];
+  const broken = parseWarnings.length ? ` ${parseWarnings.length} file(s) look malformed (unbalanced brackets), so their imports and exports may be incomplete: ${parseWarnings.slice(0, 5).map((w) => `${w.file}:${w.line}`).join(", ")}${parseWarnings.length > 5 ? ", \u2026" : ""}.` : "";
+  const summary = healthScore === null ? "No source files were found, so there is nothing to audit." : `Architecture audit: health=${healthScore}/100, ${cycles.length} cycle(s), ${layerViolations.length} layer violation(s), ${godModules.length} God module(s), ${deadExports.length} unused export(s).${broken}`;
   return {
     healthScore,
     cycles,
     layerViolations,
     godModules,
     deadExports,
+    parseWarnings,
     summary
   };
 }
@@ -40819,6 +41145,182 @@ function auditArchitecture(graph, input2 = {}) {
 var import_node_child_process3 = require("node:child_process");
 var import_node_fs13 = require("node:fs");
 var import_node_path16 = require("node:path");
+
+// src/core/mask-source.ts
+var REGEX_MAY_FOLLOW = /(?:^|[(,=:[!&|?{;+\-*%^~>]|\b(?:return|typeof|case|do|else|in|of|new|delete|void|throw|yield|await))\s*$/;
+function endOfQuoted(text3, start, quote, multiline) {
+  for (let i = start + quote.length; i < text3.length; i++) {
+    if (text3[i] === "\\") i++;
+    else if (text3.startsWith(quote, i)) return i + quote.length;
+    else if (!multiline && text3[i] === "\n") return -1;
+  }
+  return multiline ? text3.length : -1;
+}
+function endOfRegex(text3, start) {
+  let inClass = false;
+  for (let i = start + 1; i < text3.length; i++) {
+    const c = text3[i];
+    if (c === "\\") i++;
+    else if (c === "\n") return -1;
+    else if (c === "[") inClass = true;
+    else if (c === "]") inClass = false;
+    else if (c === "/" && !inClass) return i + 1;
+  }
+  return -1;
+}
+function scanTemplate(text3, start, blankLiteral) {
+  let segment = start + 1;
+  for (let i = start + 1; i < text3.length; i++) {
+    const c = text3[i];
+    if (c === "\\") i++;
+    else if (c === "`") {
+      blankLiteral(segment, i);
+      return i + 1;
+    } else if (c === "$" && text3[i + 1] === "{") {
+      blankLiteral(segment, i);
+      i = scanTemplateExpression(text3, i + 2, blankLiteral) - 1;
+      segment = i + 1;
+    }
+  }
+  blankLiteral(segment, text3.length);
+  return text3.length;
+}
+function scanTemplateExpression(text3, start, blankLiteral) {
+  let depth = 0;
+  for (let i = start; i < text3.length; i++) {
+    const c = text3[i];
+    if (c === "`") i = scanTemplate(text3, i, blankLiteral) - 1;
+    else if (c === "/" && text3[i + 1] !== "/" && text3[i + 1] !== "*" && REGEX_MAY_FOLLOW.test(text3.slice(Math.max(0, i - 12), i))) {
+      const end = endOfRegex(text3, i);
+      if (end > 0) {
+        blankLiteral(i + 1, end - 1);
+        i = end - 1;
+      }
+    } else if (c === '"' || c === "'") {
+      const end = endOfQuoted(text3, i, c, false);
+      if (end > 0) {
+        blankLiteral(i + 1, end - 1);
+        i = end - 1;
+      }
+    } else if (c === "{") depth++;
+    else if (c === "}") {
+      if (depth === 0) return i + 1;
+      depth--;
+    }
+  }
+  return text3.length;
+}
+function maskSource(text3, language) {
+  const code = text3.split("");
+  const bare = text3.split("");
+  const strings = [];
+  const blank = (target, from, to) => {
+    for (let i = from; i < to; i++) if (target[i] !== "\n") target[i] = " ";
+  };
+  const comment = (from, to) => {
+    blank(code, from, to);
+    blank(bare, from, to);
+  };
+  const literal2 = (from, to, open2, close) => {
+    blank(bare, from + open2, to - close);
+    strings.push({ start: from, end: to, value: text3.slice(from + open2, to - close) });
+  };
+  const js = language === "typescript" || language === "javascript";
+  const python = language === "python";
+  for (let i = 0; i < text3.length; ) {
+    const c = text3[i];
+    const next = text3[i + 1];
+    if (python ? c === "#" : c === "/" && next === "/") {
+      const nl = text3.indexOf("\n", i);
+      const end = nl < 0 ? text3.length : nl;
+      comment(i, end);
+      i = end;
+      continue;
+    }
+    if (!python && c === "/" && next === "*") {
+      const close = text3.indexOf("*/", i + 2);
+      const end = close < 0 ? text3.length : close + 2;
+      comment(i, end);
+      i = end;
+      continue;
+    }
+    if (js && c === "/" && next !== ">" && REGEX_MAY_FOLLOW.test(text3.slice(Math.max(0, i - 12), i))) {
+      const end = endOfRegex(text3, i);
+      if (end > 0) {
+        blank(bare, i + 1, end - 1);
+        i = end;
+        continue;
+      }
+    }
+    if (language === "rust") {
+      const raw = c === "r" ? /^r(#*)"/.exec(text3.slice(i, i + 12)) : null;
+      if (raw) {
+        const close = text3.indexOf(`"${raw[1]}`, i + raw[0].length);
+        const end = close < 0 ? text3.length : close + 1 + raw[1].length;
+        literal2(i, end, raw[0].length, 1 + raw[1].length);
+        i = end;
+        continue;
+      }
+      if (c === "'") {
+        const ch = /^'(?:\\.[^']{0,8}|[^\\'\n])'/.exec(text3.slice(i, i + 12));
+        if (ch) blank(bare, i + 1, i + ch[0].length - 1);
+        i += ch ? ch[0].length : 1;
+        continue;
+      }
+    }
+    if (js && c === "`") {
+      const end = scanTemplate(text3, i, (from, to) => blank(bare, from, to));
+      strings.push({ start: i, end, value: text3.slice(i + 1, Math.max(i + 1, end - 1)) });
+      i = end;
+      continue;
+    }
+    if (c === "`" && language === "go") {
+      const close = text3.indexOf("`", i + 1);
+      const end = close < 0 ? text3.length : close + 1;
+      literal2(i, end, 1, close < 0 ? 0 : 1);
+      i = end;
+      continue;
+    }
+    if (c === '"' || c === "'" || c === "`" && (js || language === "go")) {
+      const triple = python && text3.startsWith(c.repeat(3), i);
+      const quote = triple ? c.repeat(3) : c;
+      const end = endOfQuoted(text3, i, quote, triple || c === "`" || language === "rust");
+      if (end > 0) {
+        literal2(i, end, quote.length, quote.length);
+        i = end;
+        continue;
+      }
+    }
+    i++;
+  }
+  const joined = [];
+  let last = -1;
+  for (const s of strings) {
+    if (last >= 0 && /^[\s+\\]*$/.test(text3.slice(last, s.start))) joined[joined.length - 1] += s.value;
+    else joined.push(s.value);
+    last = s.end;
+  }
+  return { code: code.join(""), bare: bare.join(""), strings: joined };
+}
+function bracketProblem(bare, jsx = false) {
+  const pairs = jsx ? { "}": "{" } : { ")": "(", "]": "[", "}": "{" };
+  const opens = new Set(Object.values(pairs));
+  const stack = [];
+  let line = 1;
+  for (const ch of bare) {
+    if (ch === "\n") line++;
+    else if (opens.has(ch)) stack.push({ ch, line });
+    else if (pairs[ch]) {
+      const top = stack.pop();
+      if (!top) return { line, message: `unmatched "${ch}" on line ${line}` };
+      if (top.ch !== pairs[ch]) return { line, message: `"${ch}" on line ${line} does not close "${top.ch}" from line ${top.line}` };
+    }
+  }
+  const open2 = stack[stack.length - 1];
+  return open2 ? { line: open2.line, message: `"${open2.ch}" opened on line ${open2.line} is never closed` } : void 0;
+}
+
+// src/core/code-indexer.ts
 var IGNORED_DIRS = /* @__PURE__ */ new Set([
   ".git",
   ".hg",
@@ -40895,6 +41397,14 @@ var SQL_RESERVED_WORDS = /* @__PURE__ */ new Set([
   "else",
   "end"
 ]);
+var RepoNotFound = class extends Error {
+  path;
+  constructor(path) {
+    super(`Directory not found: ${path}`);
+    this.name = "RepoNotFound";
+    this.path = path;
+  }
+};
 function normalizePosixPath(filePath) {
   return import_node_path16.posix.normalize(filePath.replace(/\\/g, "/")).replace(/^\.\//, "");
 }
@@ -40924,18 +41434,18 @@ function inferArchLayer(relPath) {
     if (/^(?:shared|common|utils|util|types|helpers)$/.test(seg)) return "shared";
   }
   const base = import_node_path16.posix.basename(normalizePosixPath(relPath).toLowerCase());
-  if (/^(?:cli|main|index)\./.test(base) && segments.length <= 2) return "cli";
+  if (/^(?:cli|main)\./.test(base) && segments.length <= 2) return "cli";
   if (/route|controller|handler/.test(base)) return "api";
-  if (/repo|repository|store|schema|model|db/.test(base)) return "db";
+  if (/(?:^|[-_.])(?:repo|repos|repository|repositories|store|schema|models?|db|dao)(?:[-_.]|$)/.test(base)) return "db";
   if (/service/.test(base)) return "service";
   if (/widget|component|view|page/.test(base)) return "ui";
   return "unknown";
 }
-function stripCommentsForExtraction(content, language) {
-  if (language === "python") {
-    return content.replace(/#[^\n]*/g, "");
-  }
-  return content.replace(/\/\*[\s\S]*?\*\//g, " ").replace(/(^|[^:])\/\/[^\n]*/g, "$1");
+function inCode(source, re) {
+  return [...source.code.matchAll(re)].filter((m) => {
+    const at = m.index + m[0].length - m[0].trimStart().length;
+    return source.bare[at] === source.code[at];
+  });
 }
 function parseTsConfig(rawJson) {
   try {
@@ -40981,51 +41491,55 @@ function parseImportBindings(clause) {
   }
   return symbols.length ? [...new Set(symbols)] : ["*"];
 }
-function extractRoutesAndTables(code) {
+function extractRoutesAndTables(source) {
   const routes = /* @__PURE__ */ new Set();
   const tables = /* @__PURE__ */ new Set();
   const jsRouteRe = /\b(?:app|router|server|r|e|api)\.(get|post|put|patch|delete|options|head)\s*\(\s*["'`]([^"'`\s]+)["'`]/gi;
-  for (const m of code.matchAll(jsRouteRe)) {
+  for (const m of inCode(source, jsRouteRe)) {
     routes.add(`${m[1].toUpperCase()} ${m[2]}`);
   }
   const decRouteRe = /@(?:[A-Za-z_][\w]*\.)?(get|post|put|patch|delete|route)\s*\(\s*["'`]([^"'`\s]+)["'`]/gi;
-  for (const m of code.matchAll(decRouteRe)) {
+  for (const m of inCode(source, decRouteRe)) {
     routes.add(`${m[1].toUpperCase() === "ROUTE" ? "ANY" : m[1].toUpperCase()} ${m[2]}`);
   }
   const rustRouteRe = /#\[(get|post|put|patch|delete)\(\s*"([^"\s]+)"/gi;
-  for (const m of code.matchAll(rustRouteRe)) {
+  for (const m of inCode(source, rustRouteRe)) {
     routes.add(`${m[1].toUpperCase()} ${m[2]}`);
   }
   const handleFuncRe = /(?:HandleFunc|route)\s*\(\s*["']([^"'\s]+)["']/g;
-  for (const m of code.matchAll(handleFuncRe)) {
+  for (const m of inCode(source, handleFuncRe)) {
     if (m[1].startsWith("/")) routes.add(`ANY ${m[1]}`);
   }
+  const sqlStatementRe = /\b(?:SELECT\b[\s\S]*?\bFROM|INSERT\s+(?:OR\s+\w+\s+)?INTO|DELETE\s+FROM|UPDATE\s+\S+\s+SET|(?:CREATE|ALTER|TRUNCATE)\s+TABLE)\b/i;
   const sqlTableRe = /\b(?:FROM|JOIN|INTO|UPDATE|CREATE\s+TABLE(?:\s+IF\s+NOT\s+EXISTS)?|ALTER\s+TABLE|TRUNCATE\s+TABLE)\s+[`"']?([a-zA-Z_][a-zA-Z0-9_]*)[`"']?/gi;
-  for (const m of code.matchAll(sqlTableRe)) {
-    const tbl = m[1].toLowerCase();
-    if (!SQL_RESERVED_WORDS.has(tbl) && tbl.length >= 2) tables.add(tbl);
+  for (const text3 of source.strings) {
+    if (!sqlStatementRe.test(text3)) continue;
+    for (const m of text3.matchAll(sqlTableRe)) {
+      const tbl = m[1].toLowerCase();
+      if (!SQL_RESERVED_WORDS.has(tbl) && tbl.length >= 2) tables.add(tbl);
+    }
   }
   const prismaRe = /\bprisma\.([a-zA-Z_][a-zA-Z0-9_]*)\.(?:find|create|update|delete|upsert|count|aggregate|groupBy)/g;
-  for (const m of code.matchAll(prismaRe)) {
+  for (const m of inCode(source, prismaRe)) {
     tables.add(m[1].toLowerCase());
   }
   const drizzleRe = /\b(?:pgTable|sqliteTable|mysqlTable)\s*\(\s*["'`]([a-zA-Z_][a-zA-Z0-9_]*)["'`]/g;
-  for (const m of code.matchAll(drizzleRe)) {
+  for (const m of inCode(source, drizzleRe)) {
     tables.add(m[1].toLowerCase());
   }
   const tablenameRe = /__tablename__\s*=\s*["']([a-zA-Z_][a-zA-Z0-9_]*)["']/g;
-  for (const m of code.matchAll(tablenameRe)) {
+  for (const m of inCode(source, tablenameRe)) {
     tables.add(m[1].toLowerCase());
   }
   return { routes: [...routes].sort(), tables: [...tables].sort() };
 }
 function parseJsTs(id, content, language, isTest) {
-  const code = stripCommentsForExtraction(content, language);
+  const source = maskSource(content, language);
   const exports2 = /* @__PURE__ */ new Set();
   const symbolsUsed = /* @__PURE__ */ new Set();
   const imports = [];
-  const staticImportRe = /^\s*import\s+(?!\()([\s\S]*?)\s+from\s+["']([^"']+)["']/gm;
-  for (const m of code.matchAll(staticImportRe)) {
+  const staticImportRe = /^\s*import\s+(?!\()([^"'`();=]*?)\s*\bfrom\s*["']([^"']+)["']/gm;
+  for (const m of inCode(source, staticImportRe)) {
     const symbols = parseImportBindings(m[1]);
     for (const s of symbols) {
       if (s !== "*" && s !== "default") symbolsUsed.add(s);
@@ -41033,11 +41547,11 @@ function parseJsTs(id, content, language, isTest) {
     imports.push({ specifier: m[2], symbols, kind: isTest ? "test" : "static" });
   }
   const sideEffectRe = /^\s*import\s+["']([^"']+)["']/gm;
-  for (const m of code.matchAll(sideEffectRe)) {
+  for (const m of inCode(source, sideEffectRe)) {
     imports.push({ specifier: m[1], symbols: [], kind: isTest ? "test" : "static" });
   }
-  const reexportRe = /^\s*export\s+([\s\S]*?)\s+from\s+["']([^"']+)["']/gm;
-  for (const m of code.matchAll(reexportRe)) {
+  const reexportRe = /^\s*export\s+((?:type\s+)?(?:\*(?:\s*as\s+[\w$]+)?|\{[^}]*\}))\s*from\s*["']([^"']+)["']/gm;
+  for (const m of inCode(source, reexportRe)) {
     const symbols = parseImportBindings(m[1]);
     for (const s of symbols) {
       if (s !== "*") exports2.add(s);
@@ -41045,19 +41559,19 @@ function parseJsTs(id, content, language, isTest) {
     imports.push({ specifier: m[2], symbols, kind: isTest ? "test" : "reexport" });
   }
   const requireRe = /\brequire\s*\(\s*["']([^"']+)["']\s*\)/g;
-  for (const m of code.matchAll(requireRe)) {
+  for (const m of inCode(source, requireRe)) {
     imports.push({ specifier: m[1], symbols: ["*"], kind: isTest ? "test" : "static" });
   }
   const dynImportRe = /\bimport\s*\(\s*["']([^"']+)["']\s*\)/g;
-  for (const m of code.matchAll(dynImportRe)) {
+  for (const m of inCode(source, dynImportRe)) {
     imports.push({ specifier: m[1], symbols: ["*"], kind: isTest ? "test" : "dynamic" });
   }
   const exportDeclRe = /^\s*export\s+(?:declare\s+)?(?:async\s+)?(?:function\*?|const|let|var|class|interface|type|enum)\s+([A-Za-z_$][\w$]*)/gm;
-  for (const m of code.matchAll(exportDeclRe)) {
+  for (const m of inCode(source, exportDeclRe)) {
     exports2.add(m[1]);
   }
   const exportListRe = /^\s*export\s+(?:type\s+)?\{([^}]+)\}(?!\s*from\b)/gm;
-  for (const m of code.matchAll(exportListRe)) {
+  for (const m of inCode(source, exportListRe)) {
     for (const part of m[1].split(",")) {
       const item = part.trim();
       if (!item) continue;
@@ -41065,13 +41579,13 @@ function parseJsTs(id, content, language, isTest) {
       exports2.add((parts[1] ?? parts[0]).trim());
     }
   }
-  if (/^\s*export\s+default\b/m.test(code)) {
+  if (/^\s*export\s+default\b/m.test(source.bare)) {
     exports2.add("default");
   }
-  for (const ident of code.matchAll(/\b([A-Za-z_$][\w$]{2,})\b/g)) {
+  for (const ident of source.code.matchAll(/\b([A-Za-z_$][\w$]{2,})\b/g)) {
     symbolsUsed.add(ident[1]);
   }
-  const { routes, tables } = extractRoutesAndTables(code);
+  const { routes, tables } = extractRoutesAndTables(source);
   return {
     id,
     language,
@@ -41086,29 +41600,35 @@ function parseJsTs(id, content, language, isTest) {
   };
 }
 function parsePython(id, content, isTest) {
-  const code = stripCommentsForExtraction(content, "python");
+  const source = maskSource(content, "python");
+  const code = source.bare.replace(/\\\r?\n/g, " ");
   const exports2 = /* @__PURE__ */ new Set();
   const symbolsUsed = /* @__PURE__ */ new Set();
   const imports = [];
-  const fromRe = /^\s*from\s+(\.{0,3}[A-Za-z0-9_.]*)\s+import\s+([^\n]+)/gm;
+  const fromRe = /^[ \t]*from[ \t]+(\.*[A-Za-z0-9_.]*)[ \t]+import[ \t]*(\([^)]*\)|[^\n;]+)/gm;
   for (const m of code.matchAll(fromRe)) {
     const mod = m[1];
     const syms = m[2].replace(/[()]/g, "").split(",").map((s) => s.trim().split(/\s+as\s+/)[0].trim()).filter(Boolean);
     for (const s of syms) symbolsUsed.add(s);
     imports.push({ specifier: mod, symbols: syms.length ? syms : ["*"], kind: isTest ? "test" : "static" });
   }
-  const impRe = /^\s*import\s+([A-Za-z0-9_.,\s]+)$/gm;
+  const impRe = /^[ \t]*import[ \t]+([A-Za-z0-9_., \t]+)/gm;
   for (const m of code.matchAll(impRe)) {
     for (const part of m[1].split(",")) {
-      const mod = part.trim().split(/\s+as\s+/)[0].trim();
-      if (mod) imports.push({ specifier: mod, symbols: ["*"], kind: isTest ? "test" : "static" });
+      const [name, alias] = part.trim().split(/\s+as\s+/).map((x) => x.trim());
+      if (!name) continue;
+      const local = alias || name;
+      const attrRe = new RegExp(`(?<![\\w.])${local.replace(/\./g, "\\.")}\\.([A-Za-z_][A-Za-z0-9_]*)`, "g");
+      const attrs = [...new Set([...code.matchAll(attrRe)].map((a) => a[1]))];
+      for (const a of attrs) symbolsUsed.add(a);
+      imports.push({ specifier: name, symbols: attrs.length ? attrs : ["*"], kind: isTest ? "test" : "static" });
     }
   }
   const defRe = /^(?:async\s+)?(?:def|class)\s+([A-Za-z][A-Za-z0-9_]*)/gm;
-  for (const m of code.matchAll(defRe)) {
+  for (const m of source.bare.matchAll(defRe)) {
     if (!m[1].startsWith("_")) exports2.add(m[1]);
   }
-  const { routes, tables } = extractRoutesAndTables(code);
+  const { routes, tables } = extractRoutesAndTables(source);
   return {
     id,
     language: "python",
@@ -41123,29 +41643,30 @@ function parsePython(id, content, isTest) {
   };
 }
 function parseGo(id, content, isTest) {
-  const code = stripCommentsForExtraction(content, "go");
+  const source = maskSource(content, "go");
+  const code = source.code;
   const exports2 = /* @__PURE__ */ new Set();
   const symbolsUsed = /* @__PURE__ */ new Set();
   const imports = [];
   const pkgMatch = /^\s*package\s+([A-Za-z0-9_]+)/m.exec(code);
   const singleImp = /^\s*import\s+(?:[A-Za-z_][\w]*\s+)?"([^"]+)"/gm;
-  for (const m of code.matchAll(singleImp)) {
+  for (const m of inCode(source, singleImp)) {
     imports.push({ specifier: m[1], symbols: ["*"], kind: isTest ? "test" : "static" });
   }
   const blockImp = /^\s*import\s*\(([\s\S]*?)\)/gm;
-  for (const m of code.matchAll(blockImp)) {
+  for (const m of inCode(source, blockImp)) {
     for (const line of m[1].matchAll(/"([^"]+)"/g)) {
       imports.push({ specifier: line[1], symbols: ["*"], kind: isTest ? "test" : "static" });
     }
   }
   const expRe = /^\s*(?:func(?:\s*\([^)]+\))?\s+|type\s+|var\s+|const\s+)([A-Z][A-Za-z0-9_]*)/gm;
-  for (const m of code.matchAll(expRe)) {
+  for (const m of source.bare.matchAll(expRe)) {
     exports2.add(m[1]);
   }
-  for (const ident of code.matchAll(/\b([A-Za-z_][A-Za-z0-9_]{2,})\b/g)) {
+  for (const ident of source.bare.matchAll(/\b([A-Za-z_][A-Za-z0-9_]*)\b/g)) {
     symbolsUsed.add(ident[1]);
   }
-  const { routes, tables } = extractRoutesAndTables(code);
+  const { routes, tables } = extractRoutesAndTables(source);
   return {
     id,
     language: "go",
@@ -41161,7 +41682,8 @@ function parseGo(id, content, isTest) {
   };
 }
 function parseRust(id, content, isTest) {
-  const code = stripCommentsForExtraction(content, "rust");
+  const source = maskSource(content, "rust");
+  const code = source.bare;
   const exports2 = /* @__PURE__ */ new Set();
   const symbolsUsed = /* @__PURE__ */ new Set();
   const imports = [];
@@ -41181,7 +41703,7 @@ function parseRust(id, content, isTest) {
   for (const m of code.matchAll(pubRe)) {
     exports2.add(m[1]);
   }
-  const { routes, tables } = extractRoutesAndTables(code);
+  const { routes, tables } = extractRoutesAndTables(source);
   return {
     id,
     language: "rust",
@@ -41231,28 +41753,19 @@ function resolveImportTarget(fromModule, specifier, moduleIds, moduleSet, tsconf
     return resolveCandidateFile(specifier, moduleSet);
   }
   if (fromModule.language === "python") {
-    let relBase = fromDir;
-    let mod = specifier;
-    if (mod.startsWith(".")) {
-      let dots = 0;
-      while (dots < mod.length && mod[dots] === ".") dots++;
-      for (let i = 1; i < dots; i++) relBase = import_node_path16.posix.dirname(relBase);
-      mod = mod.slice(dots);
-    } else {
-      relBase = "";
+    const dots = specifier.length - specifier.replace(/^\.+/, "").length;
+    let base = "";
+    if (dots > 0) {
+      base = fromDir;
+      for (let i = 1; i < dots; i++) base = import_node_path16.posix.dirname(base);
     }
-    const modPath = mod.replace(/\./g, "/");
-    const candidates = [
-      relBase ? `${relBase}/${modPath}.py` : `${modPath}.py`,
-      relBase ? `${relBase}/${modPath}/__init__.py` : `${modPath}/__init__.py`,
-      `${modPath}.py`,
-      `${modPath}/__init__.py`
-    ];
-    for (const cand of candidates) {
-      const norm = normalizePosixPath(cand);
-      if (moduleSet.has(norm)) return norm;
+    const path = import_node_path16.posix.join(base, specifier.slice(dots).replace(/\./g, "/"));
+    const candidates = path === "." ? ["__init__.py"] : [`${path}.py`, `${path}/__init__.py`];
+    if (dots === 0 && fromDir !== ".") {
+      const sibling = import_node_path16.posix.join(fromDir, specifier.replace(/\./g, "/"));
+      candidates.push(`${sibling}.py`, `${sibling}/__init__.py`);
     }
-    return void 0;
+    return candidates.find((cand) => moduleSet.has(cand));
   }
   if (fromModule.language === "go") {
     const parts = specifier.split("/").filter(Boolean);
@@ -41287,7 +41800,7 @@ function resolveImportTarget(fromModule, specifier, moduleIds, moduleSet, tsconf
 }
 function collectRepoFiles(repoPath, maxFiles) {
   const root = (0, import_node_path16.resolve)(repoPath);
-  if (!(0, import_node_fs13.existsSync)(root)) return { files: [] };
+  if (!(0, import_node_fs13.existsSync)(root) || !(0, import_node_fs13.statSync)(root).isDirectory()) throw new RepoNotFound(root);
   const files = [];
   let tsconfigRaw;
   const tsconfigFile = (0, import_node_path16.join)(root, "tsconfig.json");
@@ -41369,10 +41882,14 @@ function indexCodebase(input2) {
   }
   const tsconfig = tsconfigRaw ? parseTsConfig(tsconfigRaw) : { baseUrl: ".", paths: [] };
   const parsed = [];
+  const parseWarnings = [];
   for (const file2 of sourceFiles.slice(0, maxFiles)) {
     const lang = EXT_TO_LANG[(0, import_node_path16.extname)(file2.path).toLowerCase()];
     if (!lang) continue;
     const isTest = isTestModulePath(file2.path);
+    const minified = /[^\n]{1000}/.test(file2.content);
+    const problem = minified ? void 0 : bracketProblem(maskSource(file2.content, lang).bare, /\.[jt]sx$/i.test(file2.path));
+    if (problem) parseWarnings.push({ file: file2.path, ...problem });
     if (lang === "python") parsed.push(parsePython(file2.path, file2.content, isTest));
     else if (lang === "go") parsed.push(parseGo(file2.path, file2.content, isTest));
     else if (lang === "rust") parsed.push(parseRust(file2.path, file2.content, isTest));
@@ -41382,28 +41899,59 @@ function indexCodebase(input2) {
   const moduleSet = new Set(moduleIds);
   const edgeMap = /* @__PURE__ */ new Map();
   const unresolvedImports = [];
+  const resolveImport = (mod, imp) => {
+    const resolve5 = (specifier) => resolveImportTarget(mod, specifier, moduleIds, moduleSet, tsconfig);
+    const found = [];
+    let symbols = imp.symbols;
+    if (mod.language === "python" && !symbols.includes("*")) {
+      symbols = symbols.filter((name) => {
+        const specifier = imp.specifier.endsWith(".") ? imp.specifier + name : `${imp.specifier}.${name}`;
+        const target2 = resolve5(specifier);
+        if (target2) found.push({ target: target2, specifier, symbols: ["*"] });
+        return !target2;
+      });
+      if (found.length && !symbols.length) return found;
+    }
+    const target = resolve5(imp.specifier);
+    if (target) found.push({ target, specifier: imp.specifier, symbols });
+    return found;
+  };
   for (const mod of parsed) {
     for (const imp of mod.imports) {
-      const target = resolveImportTarget(mod, imp.specifier, moduleIds, moduleSet, tsconfig);
-      if (!target) {
+      const found = resolveImport(mod, imp);
+      if (!found.length) {
         if (imp.specifier.startsWith(".") || tsconfig.paths.some((p) => imp.specifier.startsWith(p.prefix))) {
           unresolvedImports.push({ from: mod.id, specifier: imp.specifier });
         }
         continue;
       }
-      if (target === mod.id) continue;
-      const key = `${mod.id}->${target}`;
-      const existing = edgeMap.get(key);
-      if (existing) {
-        existing.symbols = [.../* @__PURE__ */ new Set([...existing.symbols, ...imp.symbols])];
-      } else {
-        edgeMap.set(key, {
-          from: mod.id,
-          to: target,
-          specifier: imp.specifier,
-          symbols: [...new Set(imp.symbols)],
-          kind: imp.kind
-        });
+      for (const { target, specifier, symbols } of found) {
+        if (target === mod.id) continue;
+        const key = `${mod.id}->${target}`;
+        const existing = edgeMap.get(key);
+        if (existing) {
+          existing.symbols = [.../* @__PURE__ */ new Set([...existing.symbols, ...symbols])];
+        } else {
+          edgeMap.set(key, { from: mod.id, to: target, specifier, symbols: [...new Set(symbols)], kind: imp.kind });
+        }
+      }
+    }
+  }
+  const goPackages = /* @__PURE__ */ new Map();
+  for (const mod of parsed) {
+    if (mod.language !== "go" || !mod.goPackage) continue;
+    const key = `${import_node_path16.posix.dirname(mod.id)}|${mod.goPackage.replace(/_test$/, "")}`;
+    goPackages.set(key, [...goPackages.get(key) ?? [], mod]);
+  }
+  for (const members2 of goPackages.values()) {
+    for (const from of members2) {
+      const used = new Set(from.symbolsUsed);
+      for (const to of members2) {
+        if (to === from || to.isTest) continue;
+        const symbols = to.exports.filter((name) => used.has(name) && !from.exports.includes(name));
+        if (!symbols.length) continue;
+        const key = `${from.id}->${to.id}`;
+        if (!edgeMap.has(key)) edgeMap.set(key, { from: from.id, to: to.id, specifier: `package ${to.goPackage}`, symbols, kind: from.isTest ? "test" : "static" });
       }
     }
   }
@@ -41411,8 +41959,8 @@ function indexCodebase(input2) {
   const fanInMap = /* @__PURE__ */ new Map();
   const fanOutMap = /* @__PURE__ */ new Map();
   for (const edge of edges) {
-    if (edge.kind === "test") continue;
     fanOutMap.set(edge.from, (fanOutMap.get(edge.from) ?? 0) + 1);
+    if (edge.kind === "test") continue;
     fanInMap.set(edge.to, (fanInMap.get(edge.to) ?? 0) + 1);
   }
   const modules = parsed.map((m) => ({
@@ -41445,6 +41993,7 @@ function indexCodebase(input2) {
     modules,
     edges,
     unresolvedImports,
+    ...parseWarnings.length > 0 && { parseWarnings },
     ...gitChangedFiles && { gitChangedFiles },
     stats: {
       moduleCount: modules.length,
@@ -41458,7 +42007,23 @@ function indexCodebase(input2) {
 }
 
 // src/core/blast-radius.ts
-function resolveTargets(graph, candidates) {
+function editDistance(a, b) {
+  let row = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    const next = [i];
+    for (let j = 1; j <= b.length; j++) {
+      next[j] = Math.min(next[j - 1] + 1, row[j] + 1, row[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    }
+    row = next;
+  }
+  return row[b.length];
+}
+function closestModule(ids, wanted2) {
+  const name = (path) => path.split("/").at(-1).toLowerCase();
+  const scored = ids.map((id) => ({ id, distance: editDistance(name(id), name(wanted2)) })).sort((a, b) => a.distance - b.distance);
+  return scored[0] && scored[0].distance <= 3 ? scored[0].id : void 0;
+}
+function resolveTargets(graph, candidates, unmatched) {
   const ids = graph.modules.map((m) => m.id);
   const idSet = new Set(ids);
   const resolved = /* @__PURE__ */ new Set();
@@ -41471,6 +42036,7 @@ function resolveTargets(graph, candidates) {
     }
     const suffixMatches = ids.filter((id) => id === norm || id.endsWith(`/${norm}`));
     for (const m of suffixMatches) resolved.add(m);
+    if (!suffixMatches.length) unmatched.push(norm);
   }
   return [...resolved].sort();
 }
@@ -41490,7 +42056,9 @@ function analyzeBlastRadius(graph, input2 = {}) {
   if (rawTargets.length === 0 && graph.gitChangedFiles?.length) {
     rawTargets = graph.gitChangedFiles;
   }
-  const targets = resolveTargets(graph, rawTargets);
+  const unmatched = [];
+  const targets = resolveTargets(graph, rawTargets, unmatched);
+  const unmatchedTargets = input2.targetFiles?.length || input2.gitDiffPaths?.length ? unmatched : [];
   const moduleMap = new Map(graph.modules.map((m) => [m.id, m]));
   const reverseAdj = /* @__PURE__ */ new Map();
   for (const edge of graph.edges) {
@@ -41586,6 +42154,8 @@ function analyzeBlastRadius(graph, input2 = {}) {
       untestedHotspots.push({
         module: modId,
         fanIn: mod.fanIn,
+        routes: mod.routes.length,
+        tables: mod.tables.length,
         reason: `No direct test imports this touched hotspot (${reasons.join(", ")})`
       });
     }
@@ -41600,15 +42170,27 @@ function analyzeBlastRadius(graph, input2 = {}) {
   rawScore += Math.min(10, deepestHop * 3);
   rawScore += Math.min(15, untestedHotspots.length * 7);
   if (targets.length > 0 && affectedProdCount > 0) rawScore = Math.max(12, rawScore);
-  const riskScore = Math.max(0, Math.min(100, rawScore));
-  const riskLevel = riskScore >= 75 ? "critical" : riskScore >= 50 ? "high" : riskScore >= 25 ? "moderate" : "low";
+  const unknownSymbol = Boolean(
+    targetSymbol && affectedModules.length === 0 && targets.length > 0 && !targets.some((t) => moduleMap.get(t).exports.includes(targetSymbol))
+  );
+  const riskScore = targets.length === 0 || unknownSymbol ? null : Math.max(0, Math.min(100, rawScore));
+  const riskLevel = riskScore === null ? "unknown" : riskScore >= 75 ? "critical" : riskScore >= 50 ? "high" : riskScore >= 25 ? "moderate" : "low";
   const sortedRoutes = [...impactedRoutes].sort();
   const sortedTables = [...impactedTables].sort();
   const sortedTests = [...coveringTests].sort();
-  const summary = targets.length === 0 ? "No matching target modules found in the indexed codebase." : `Blast radius for ${targets.join(", ")}${targetSymbol ? `::${targetSymbol}` : ""}: ${affectedProdCount} affected production module(s) across ${deepestHop} hop(s), ${sortedRoutes.length} route(s), ${sortedTables.length} table(s), ${sortedTests.length} covering test(s), risk=${riskScore}/100 (${riskLevel}).`;
+  const notes = unmatchedTargets.map((wanted2) => {
+    const hint2 = closestModule(graph.modules.map((m) => m.id), wanted2);
+    return `No matching module for "${wanted2}"${hint2 ? ` (did you mean ${hint2}?)` : ""}.`;
+  });
+  const summary = [
+    ...notes,
+    targets.length === 0 ? graph.modules.length === 0 ? "No source files were found, so the blast radius is unknown." : rawTargets.length === 0 ? "No target files given, so the blast radius is unknown." : "No matching target modules found, so the blast radius is unknown." : unknownSymbol ? `Symbol "${targetSymbol}" was not found among the exports of ${targets.join(", ")}, so the blast radius is unknown.` : `Blast radius for ${targets.join(", ")}${targetSymbol ? `::${targetSymbol}` : ""}: ${affectedProdCount} affected production module(s) across ${deepestHop} hop(s), ${sortedRoutes.length} route(s), ${sortedTables.length} table(s), ${sortedTests.length} covering test(s), risk=${riskScore}/100 (${riskLevel}).`
+  ].join(" ");
   return {
     targets,
+    unmatchedTargets,
     ...targetSymbol && { targetSymbol },
+    ...unknownSymbol && { unknownSymbol },
     maxHops,
     riskScore,
     riskLevel,
@@ -42172,7 +42754,7 @@ var PAGE_FILES = {
   "/style.css": ["style.css", "text/css; charset=utf-8"]
 };
 var LOOPBACK_HOST2 = /^(?:127\.0\.0\.1|localhost|\[::1\])(?::[0-9]+)?$/;
-var MAX_BODY_BYTES = 2 * 1024 * 1024;
+var MAX_BODY_BYTES = 16 * 1024 * 1024;
 function sendJson(res, status, body) {
   res.writeHead(status, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" });
   res.end(JSON.stringify(body));
@@ -42307,10 +42889,11 @@ async function startServer(options) {
           if (!await gate(lens, req, res)) return;
           const targetFiles = Array.isArray(body.targetFiles) ? body.targetFiles.filter((x) => typeof x === "string") : void 0;
           const gitDiffPaths = Array.isArray(body.gitDiffPaths) ? body.gitDiffPaths.filter((x) => typeof x === "string") : void 0;
+          const drawn = body.includeGraph === true && !graph ? await lens.indexCodebase({ repoPath, files, includeGitDiff: body.useGitDiff === true }) : void 0;
           const result = await lens.blastRadius({
             repoPath,
             files,
-            graph,
+            graph: drawn ?? graph,
             targetFiles,
             targetSymbol: typeof body.targetSymbol === "string" ? body.targetSymbol : void 0,
             gitDiffPaths,
@@ -42318,7 +42901,7 @@ async function startServer(options) {
             maxHops: typeof body.maxHops === "number" ? body.maxHops : void 0
           });
           completed.add();
-          return sendJson(res, 200, result);
+          return sendJson(res, 200, drawn ? { ...result, graph: drawn } : result);
         }
         if (path === "/api/audit" && req.method === "POST") {
           const body = await readJson(req);
@@ -42328,15 +42911,16 @@ async function startServer(options) {
           const graph = body.graph && typeof body.graph === "object" ? body.graph : void 0;
           if (!files && !repoPath && !graph) return sendJson(res, 400, { error: "files, repoPath, or graph is required" });
           if (!await gate(lens, req, res)) return;
+          const drawn = body.includeGraph === true && !graph ? await lens.indexCodebase({ repoPath, files }) : void 0;
           const result = await lens.auditArchitecture({
             repoPath,
             files,
-            graph,
+            graph: drawn ?? graph,
             layerRules: Array.isArray(body.layerRules) ? body.layerRules : void 0,
             godFanThreshold: typeof body.godFanThreshold === "number" ? body.godFanThreshold : void 0
           });
           completed.add();
-          return sendJson(res, 200, result);
+          return sendJson(res, 200, drawn ? { ...result, graph: drawn } : result);
         }
         if (path === "/api/tour" && req.method === "POST") {
           const body = await readJson(req);
@@ -42346,14 +42930,15 @@ async function startServer(options) {
           const graph = body.graph && typeof body.graph === "object" ? body.graph : void 0;
           if (!files && !repoPath && !graph) return sendJson(res, 400, { error: "files, repoPath, or graph is required" });
           if (!await gate(lens, req, res)) return;
+          const drawn = body.includeGraph === true && !graph ? await lens.indexCodebase({ repoPath, files }) : void 0;
           const result = await lens.onboardingTour({
             repoPath,
             files,
-            graph,
+            graph: drawn ?? graph,
             maxSteps: typeof body.maxSteps === "number" ? body.maxSteps : void 0
           });
           completed.add();
-          return sendJson(res, 200, result);
+          return sendJson(res, 200, drawn ? { ...result, graph: drawn } : result);
         }
         return sendJson(res, 404, { error: "not found" });
       }
@@ -42369,6 +42954,10 @@ async function startServer(options) {
     } catch (error62) {
       if (error62 instanceof TrialExpired) {
         if (!res.headersSent) sendJson(res, 402, { error: "trialExpired" });
+        return;
+      }
+      if (error62 instanceof RepoNotFound) {
+        if (!res.headersSent) sendJson(res, 400, { error: "repoNotFound", path: error62.path });
         return;
       }
       if (!res.headersSent) sendJson(res, 500, { error: error62 instanceof Error ? error62.message : String(error62) });
@@ -42540,6 +43129,11 @@ ${HELP}`);
   } catch (error62) {
     if (error62 instanceof TrialExpired) {
       process.stderr.write("trialExpired\n");
+      return 2;
+    }
+    if (error62 instanceof RepoNotFound) {
+      process.stderr.write(`${error62.message}
+`);
       return 2;
     }
     throw error62;
