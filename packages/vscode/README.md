@@ -21,5 +21,5 @@ ArchLens keeps codebase indexing and architectural analysis 100% on your machine
 ## Privacy & Pricing
 
 - 100% local static codebase analysis; your source code never leaves your machine.
-- 7-day full free trial, then one-time Pro purchase (¥49.9 / $24.9, no subscription).
+- Pro subscription: ¥3.9 / month in mainland China (WeChat Pay) or $19.9 / year elsewhere (card), renewing automatically. New subscribers get a 7-day free trial after signing in and subscribing (nothing is charged until day 7); cancel any time and keep access to the end of the paid period. Earlier one-time purchases remain valid forever.
 - Documentation: https://zhiyuanv.com/archlens.html · Privacy Policy: https://zhiyuanv.com/software.html#archlens-privacy

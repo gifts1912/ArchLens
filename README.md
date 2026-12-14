@@ -1,5 +1,7 @@
 # Codebase Graph & Blast Radius · ArchLens
 
+[![zhiyuanvision-lang/ArchLens MCP server](https://glama.ai/mcp/servers/zhiyuanvision-lang/ArchLens/badges/score.svg)](https://glama.ai/mcp/servers/zhiyuanvision-lang/ArchLens)
+
 > **Local codebase dependency graph, N-hop refactor blast radius analyzer, Tarjan SCC circular dependency & layer-violation audit, and PageRank onboarding tour for TypeScript, JavaScript, Python, Go, and Rust — 100% locally.**
 
 ![ArchLens Demo](assets/demo-archlens-en.gif)
@@ -82,7 +84,8 @@ Optional environment variables:
 ## Pricing & Privacy
 
 - **100% Local**: Zero cloud code uploads, zero LLM API calls, zero native C++ addons.
-- **7-Day Free Trial**: Full functionality for 7 days, then one-time Pro purchase (¥49.9 / $24.9, no subscription).
+- **Try before you subscribe**: the built-in example in the Studio runs without Pro and without signing in, so you see the full graph, blast radius, audit and tour first. Analyzing your own code needs Pro.
+- **Pricing**: Pro subscription: ¥3.9 / month in mainland China (WeChat Pay) or $19.9 / year elsewhere (card), renewing automatically. New subscribers get a 7-day free trial after signing in and subscribing (nothing is charged until day 7); cancel any time and keep access to the end of the paid period. Earlier one-time purchases remain valid forever.
 
 ## Links
 

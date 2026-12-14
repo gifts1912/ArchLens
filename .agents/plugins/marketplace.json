@@ -8,7 +8,7 @@
     {
       "name": "archlens",
       "source": "./packages/claude-plugin",
-      "version": "0.1.2",
+      "version": "0.1.3",
       "description": "Codebase graph & blast radius: map the dependency graph of TypeScript, JavaScript, Python, Go & Rust repos, run impact analysis before a refactor (callers, routes, tests), find circular dependency cycles and layer violations. 100% local.",
       "keywords": [
         "codebase graph",

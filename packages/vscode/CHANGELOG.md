@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.3 (2026-12-14)
+
+- Pro is now a subscription: ¥3.9 / month in mainland China (WeChat Pay) or $19.9 / year elsewhere (card), with a 7-day free trial for first-time subscribers; cancel any time. The one-time purchase is no longer sold; earlier one-time purchases remain valid forever.
+- The 7-day trial without an account is gone. The built-in demo results stay free, and the subscribe page can be closed.
+- Refunds: full refund within 7 days of any charge.
+
 ## 0.1.2 (2026-12-12)
 
 - Syntax errors name the file. Blast radius, layer checks, and dead exports match the December real-use test.
