@@ -1,6 +1,6 @@
 # Codebase Graph & Blast Radius · ArchLens
 
-[![zhiyuanvision-lang/ArchLens MCP server](https://glama.ai/mcp/servers/zhiyuanvision-lang/ArchLens/badges/score.svg)](https://glama.ai/mcp/servers/zhiyuanvision-lang/ArchLens)
+[![gifts1912/ArchLens MCP server](https://glama.ai/mcp/servers/gifts1912/ArchLens/badges/score.svg)](https://glama.ai/mcp/servers/gifts1912/ArchLens)
 
 > **Local codebase dependency graph, N-hop refactor blast radius analyzer, Tarjan SCC circular dependency & layer-violation audit, and PageRank onboarding tour for TypeScript, JavaScript, Python, Go, and Rust — 100% locally.**
 
@@ -41,11 +41,11 @@ Install **Codebase Graph & Blast Radius · ArchLens** (`inkmap.archlens-vscode`)
 
 ### ChatGPT & OpenAI Codex (Universal Agent Plugin & GitHub Marketplace)
 
-- **ChatGPT Web & Desktop (`chatgpt.com/plugins`)**: Download [`archlens-chatgpt-plugin.zip`](https://github.com/zhiyuanvision-lang/ArchLens/releases/latest/download/archlens-chatgpt-plugin.zip) and upload it via **Add → Upload plugin archive**.
+- **ChatGPT Web & Desktop (`chatgpt.com/plugins`)**: Download [`archlens-chatgpt-plugin.zip`](https://github.com/gifts1912/ArchLens/releases/latest/download/archlens-chatgpt-plugin.zip) and upload it via **Add → Upload plugin archive**.
 - **Codex CLI & GitHub Marketplace**:
 
 ```bash
-codex plugin marketplace add zhiyuanvision-lang/ArchLens
+codex plugin marketplace add gifts1912/ArchLens
 ```
 
 ## Example
@@ -91,5 +91,15 @@ Optional environment variables:
 
 - Homepage: https://zhiyuanv.com/archlens.html
 - Pricing & All Products: https://zhiyuanv.com/software.html#archlens
-- Issues & Support: https://github.com/zhiyuanvision-lang/ArchLens/issues
+- Issues & Support: https://github.com/gifts1912/ArchLens/issues
 - Privacy Policy: https://zhiyuanv.com/software.html#archlens-privacy
+
+---
+
+## More Local-First Tools by Zhiyuan Vision
+
+- **[AI Notes, Memo & Second Brain · NoteRecall](https://www.zhiyuanv.com/en/noterecall.html?utm_source=github_crosspromo)** ([GitHub](https://github.com/gifts1912/NoteRecall)) — Native macOS, Windows & Linux desktop app + local `stdio` MCP server. Keep plain-text Markdown notes in `~/NoteRecall` and your own LLM API keys strictly in `~/.noterecall` (zero cloud upload, GDPR / UK-GDPR / PIPEDA / PDPA friendly), with confirm-before-filing capture, per-item TODO progress, and character-verified date-cited Q&A (`brew install --cask gifts1912/tap/noterecall`).
+- **[Inkmap](https://www.zhiyuanv.com/en/inkmap.html?utm_source=github_crosspromo)** ([GitHub](https://github.com/gifts1912/InkMap)) — Two-way editable Markdown mind map, logic chart & Mermaid visual canvas.
+- **[ClaimDiff](https://www.zhiyuanv.com/en/claimdiff.html?utm_source=github_crosspromo)** ([GitHub](https://github.com/gifts1912/ClaimDiff)) — Feature-grouped AI git diff verification & split-commit studio.
+- **[WarmPass](https://www.zhiyuanv.com/en/warmpass.html?utm_source=github_crosspromo)** ([GitHub](https://github.com/gifts1912/WarmPass)) — Cross-agent (<1,500-token) live coding session handoff across Cursor, Claude Code, Codex & Antigravity.
+

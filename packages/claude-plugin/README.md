@@ -4,4 +4,4 @@ Local polyglot codebase dependency graph, N-hop refactor blast radius analyzer, 
 
 ## Documentation & Host Integrations
 
-This directory package provides the declarative BlastGraph agent skill. For full documentation, interactive Studio workflows, and IDE integrations, visit https://zhiyuanv.com/archlens.html and https://github.com/zhiyuanvision-lang/ArchLens.
+This directory package provides the declarative BlastGraph agent skill. For full documentation, interactive Studio workflows, and IDE integrations, visit https://zhiyuanv.com/archlens.html and https://github.com/gifts1912/ArchLens.
