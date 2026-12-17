@@ -84,8 +84,8 @@ Optional environment variables:
 ## Pricing & Privacy
 
 - **100% Local**: Zero cloud code uploads, zero LLM API calls, zero native C++ addons.
-- **Try before you subscribe**: the built-in example in the Studio runs without Pro and without signing in, so you see the full graph, blast radius, audit and tour first. Analyzing your own code needs Pro.
-- **Pricing**: Pro subscription: ¥3.9 / month in mainland China (WeChat Pay) or $19.9 / year elsewhere (card), renewing automatically. New subscribers get a 7-day free trial after signing in and subscribing (nothing is charged until day 7); cancel any time and keep access to the end of the paid period. Earlier one-time purchases remain valid forever.
+- **Free for your first 5 codebases**: no sign-in needed. Indexing, blast radius, audit and tour of the same codebase within two hours are one use. The built-in example in the Studio never counts and stays free.
+- **Pro**: once the free uses are used up, new code needs Pro. ¥19.9 one-time lifetime in mainland China (WeChat Pay; the payment code is shown at once and Pro unlocks on payment) or $5 one-time lifetime elsewhere (card), both with a 7-day full refund. Earlier purchases remain valid forever.
 
 ## Links
 
@@ -94,12 +94,8 @@ Optional environment variables:
 - Issues & Support: https://github.com/gifts1912/ArchLens/issues
 - Privacy Policy: https://zhiyuanv.com/software.html#archlens-privacy
 
----
+## Companion Local-First Tools
 
-## More Local-First Tools by Zhiyuan Vision
-
-- **[AI Notes, Memo & Second Brain · NoteRecall](https://www.zhiyuanv.com/en/noterecall.html?utm_source=github_crosspromo)** ([GitHub](https://github.com/gifts1912/NoteRecall)) — Native macOS, Windows & Linux desktop app + local `stdio` MCP server. Keep plain-text Markdown notes in `~/NoteRecall` and your own LLM API keys strictly in `~/.noterecall` (zero cloud upload, GDPR / UK-GDPR / PIPEDA / PDPA friendly), with confirm-before-filing capture, per-item TODO progress, and character-verified date-cited Q&A (`brew install --cask gifts1912/tap/noterecall`).
-- **[Inkmap](https://www.zhiyuanv.com/en/inkmap.html?utm_source=github_crosspromo)** ([GitHub](https://github.com/gifts1912/InkMap)) — Two-way editable Markdown mind map, logic chart & Mermaid visual canvas.
-- **[ClaimDiff](https://www.zhiyuanv.com/en/claimdiff.html?utm_source=github_crosspromo)** ([GitHub](https://github.com/gifts1912/ClaimDiff)) — Feature-grouped AI git diff verification & split-commit studio.
-- **[WarmPass](https://www.zhiyuanv.com/en/warmpass.html?utm_source=github_crosspromo)** ([GitHub](https://github.com/gifts1912/WarmPass)) — Cross-agent (<1,500-token) live coding session handoff across Cursor, Claude Code, Codex & Antigravity.
-
+- [**NoteRecall**](https://zhiyuanv.com/noterecall.html?from=archlens_readme) — Local AI notes, memo & second brain: save refactor plans & architecture decisions into `~/NoteRecall` and query them with verbatim date-verified citations.
+- [**ClaimDiff**](https://zhiyuanv.com/claimdiff.html?from=archlens_readme) — Verify AI coding claims against real `git diff` hunks before merging.
+- [**WarmPass**](https://zhiyuanv.com/warmpass.html?from=archlens_readme) — Instant cross-agent session handoff across Cursor, Claude Code, Codex & VS Code.

@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ArchLens — Codebase Graph & Blast Radius Studio</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header id="bar">
+    <div class="brand-group">
+      <span class="brand-mark" aria-hidden="true"></span>
+      <strong id="app-name">ArchLens</strong>
+      <span id="app-version"></span>
+      <span id="graph-badge" class="pill pill-muted hidden"></span>
+      <span id="health-badge" class="pill pill-safe hidden"></span>
+    </div>
+    <div class="bar-actions">
+      <button id="try-example" type="button" class="btn btn-secondary" data-al-text="tryExample"></button>
+      <button id="copy-agent-brief" type="button" class="btn btn-secondary" data-al-text="copyBrief"></button>
+      <div id="account-slot"></div>
+    </div>
+  </header>
+
+  <main id="content" class="studio-layout">
+    <section class="panel input-panel">
+      <div class="panel-head">
+        <h2 data-al-text="workspaceHeading">Codebase &amp; Refactor Scope</h2>
+        <div class="btn-row">
+          <button id="btn-index" type="button" class="btn btn-primary" data-al-text="indexBtn"></button>
+          <button id="btn-blast" type="button" class="btn btn-primary" data-al-text="blastBtn"></button>
+          <button id="btn-audit" type="button" class="btn btn-secondary" data-al-text="auditBtn"></button>
+          <button id="btn-tour" type="button" class="btn btn-secondary" data-al-text="tourBtn"></button>
+        </div>
+      </div>
+
+      <p id="status" class="status" role="alert" hidden></p>
+      <div id="demo-note"></div>
+
+      <div class="controls-grid">
+        <div class="field">
+          <label for="repo-input" data-al-text="repoLabel"></label>
+          <input id="repo-input" type="text" placeholder="/path/to/repo" />
+        </div>
+        <div class="field">
+          <label for="target-files-input" data-al-text="targetsLabel"></label>
+          <input id="target-files-input" type="text" placeholder="src/core/pricing-engine.ts" />
+        </div>
+        <div class="field">
+          <label for="target-symbol-input" data-al-text="symbolLabel"></label>
+          <input id="target-symbol-input" type="text" placeholder="calculateOrderTotal" />
+        </div>
+        <div class="field field-sm">
+          <label for="max-hops-input" data-al-text="hopsLabel"></label>
+          <input id="max-hops-input" type="number" min="1" max="10" value="4" />
+        </div>
+      </div>
+
+      <div class="editor-box">
+        <div class="file-row">
+          <button id="btn-open-files" type="button" class="btn btn-secondary" data-al-text="openFiles"></button>
+          <button id="btn-open-folder" type="button" class="btn btn-secondary" data-al-text="openFolder"></button>
+          <span class="muted" data-al-text="dropHint"></span>
+          <input id="open-files-input" type="file" multiple accept=".ts,.tsx,.mts,.cts,.js,.jsx,.mjs,.cjs,.py,.go,.rs,.json" hidden aria-label="Open files">
+          <input id="open-folder-input" type="file" webkitdirectory hidden aria-label="Open folder">
+        </div>
+        <label for="files-input" data-al-text="filesLabel"></label>
+        <textarea id="files-input" rows="8" spellcheck="false"></textarea>
+      </div>
+    </section>
+
+    <section class="studio-grid">
+      <article class="panel graph-panel">
+        <div class="panel-head">
+          <h2 data-al-text="graphHeading">Module Dependency &amp; Cycle Graph</h2>
+          <span id="graph-summary" class="muted"></span>
+        </div>
+        <p id="graph-legend" class="muted" data-al-text="graphLegend" hidden></p>
+        <div id="graph-canvas" class="graph-canvas">
+          <svg id="graph-svg" class="graph-svg" width="520" height="260" role="group" aria-label="Module Dependency Graph"></svg>
+        </div>
+      </article>
+
+      <article class="panel blast-panel">
+        <div class="panel-head">
+          <h2 data-al-text="blastHeading">Blast Radius Cone</h2>
+          <span id="blast-score-badge" class="pill pill-muted">-</span>
+        </div>
+        <p id="blast-summary" class="muted"></p>
+        <h3 data-al-text="hopsHeading">Affected Modules by Hop</h3>
+        <ul id="blast-hops-list" class="mono-list"></ul>
+        <div class="split-lists">
+          <div>
+            <h3 data-al-text="routesHeading">Impacted Routes</h3>
+            <ul id="blast-routes-list" class="mono-list"></ul>
+          </div>
+          <div>
+            <h3 data-al-text="tablesHeading">Impacted DB Tables</h3>
+            <ul id="blast-tables-list" class="mono-list"></ul>
+          </div>
+          <div>
+            <h3 data-al-text="testsHeading">Covering Tests</h3>
+            <ul id="blast-tests-list" class="mono-list"></ul>
+          </div>
+          <div>
+            <h3 data-al-text="hotspotsHeading">Untested Hotspots</h3>
+            <ul id="blast-hotspots-list" class="mono-list"></ul>
+          </div>
+        </div>
+      </article>
+
+      <article class="panel health-panel">
+        <div class="panel-head">
+          <h2 data-al-text="auditHeading">Architecture Health Audit</h2>
+          <span id="health-score-badge" class="pill pill-muted">-</span>
+        </div>
+        <p id="health-summary" class="muted"></p>
+        <div id="audit-findings" class="findings-list">
+          <h3 data-al-text="cyclesHeading">Circular Cycles (Tarjan SCC)</h3>
+          <ul id="cycles-list" class="mono-list"></ul>
+          <h3 data-al-text="violationsHeading">Layer Violations</h3>
+          <ul id="violations-list" class="mono-list"></ul>
+          <h3 data-al-text="godModulesHeading">God Modules &amp; Instability</h3>
+          <ul id="god-modules-list" class="mono-list"></ul>
+          <h3 data-al-text="deadExportsHeading">Dead Exports</h3>
+          <ul id="dead-exports-list" class="mono-list"></ul>
+        </div>
+      </article>
+
+      <article class="panel tour-panel">
+        <div class="panel-head">
+          <h2 data-al-text="tourHeading">Centrality Onboarding Tour (5 Steps)</h2>
+          <span id="tour-summary" class="muted"></span>
+        </div>
+        <ol id="tour-list" class="tour-list"></ol>
+        <h3 id="brief-heading" data-al-text="briefHeading">Agent Brief (&lt;archlens_brief&gt;)</h3>
+        <textarea id="agent-brief-output" rows="7" readonly spellcheck="false" aria-labelledby="brief-heading"></textarea>
+      </article>
+    </section>
+
+    <div id="promo-slot"></div>
+  </main>
+
+  <div id="toast" role="status" hidden></div>
+  <script type="module" src="/main.js"></script>
+</body>
+</html>
