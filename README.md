@@ -37,7 +37,7 @@ npx -y archlens-mcp@latest install --hosts antigravity
 
 ### VS Code / Cursor / Windsurf / TRAE
 
-Install **Codebase Graph & Blast Radius · ArchLens** (`inkmap.archlens-vscode`) from the [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=inkmap.archlens-vscode) or [Open VSX](https://open-vsx.org/extension/inkmap/archlens-vscode).
+Install **Codebase Graph & Blast Radius · ArchLens** (`inkmap.archlens-codebase-graph`) from the [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=inkmap.archlens-codebase-graph) or [Open VSX](https://open-vsx.org/extension/inkmap/archlens-codebase-graph).
 
 ### ChatGPT & OpenAI Codex (Universal Agent Plugin & GitHub Marketplace)
 
@@ -96,6 +96,6 @@ Optional environment variables:
 
 ## Companion Local-First Tools
 
-- [**NoteRecall**](https://zhiyuanv.com/noterecall.html?from=archlens_readme) — Local AI notes, memo & second brain: save refactor plans & architecture decisions into `~/NoteRecall` and query them with verbatim date-verified citations.
+- [**NoteHandoff**](https://zhiyuanv.com/notehandoff.html?from=archlens_readme) — Local AI notes, memo & second brain: save refactor plans & architecture decisions into `~/NoteHandoff` and query them with verbatim date-verified citations.
 - [**ClaimDiff**](https://zhiyuanv.com/claimdiff.html?from=archlens_readme) — Verify AI coding claims against real `git diff` hunks before merging.
 - [**WarmPass**](https://zhiyuanv.com/warmpass.html?from=archlens_readme) — Instant cross-agent session handoff across Cursor, Claude Code, Codex & VS Code.

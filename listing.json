@@ -6,6 +6,7 @@
   "displayNameMiniZh": "代码依赖图·ArchLens",
   "description": "Codebase graph & blast radius: map the dependency graph of TypeScript, JavaScript, Python, Go & Rust repos, run impact analysis before a refactor (callers, routes, tests), find circular dependency cycles and layer violations. 100% local.",
   "descriptionZh": "代码依赖图与改动影响分析：本机索引TypeScript、JavaScript、Python、Go、Rust依赖关系图，重构前算出受影响调用方、路由、数据表和测试（爆炸半径），找出循环依赖与分层越界，生成5步代码架构导读。",
+  "githubDescription": "Codebase graph, dependency graph & impact analysis plugin for DeepSeek Harness, VS Code, Cursor & Claude Code. DeepSeek Harness 代码依赖图与改动影响分析插件：see callers, routes and tests a refactor affects; find circular dependencies. TypeScript, JavaScript, Python, Go & Rust. Runs locally.",
   "capabilities": [
     "Build a fast static dependency and symbol graph across TypeScript/JavaScript, Python, Go, and Rust codebases",
     "Run blast radius and impact analysis before refactoring to see every affected caller, HTTP route, table, and test, layer by layer",

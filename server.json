@@ -3,7 +3,7 @@
   "name": "com.zhiyuanv/archlens",
   "title": "Codebase Graph & Blast Radius · ArchLens",
   "description": "Codebase graph & blast radius: dependency graph, impact analysis & circular dependency audit.",
-  "version": "0.1.5",
+  "version": "0.1.6",
   "websiteUrl": "https://zhiyuanv.com/archlens.html",
   "icons": [
     {
@@ -22,7 +22,7 @@
     {
       "registryType": "npm",
       "identifier": "archlens-mcp",
-      "version": "0.1.5",
+      "version": "0.1.6",
       "transport": {
         "type": "stdio"
       },

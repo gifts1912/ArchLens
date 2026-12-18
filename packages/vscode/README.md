@@ -23,4 +23,4 @@ ArchLens keeps codebase indexing and architectural analysis 100% on your machine
 - 100% local static codebase analysis; your source code never leaves your machine.
 - Free for your first 5 codebases, without sign-in. After that Pro is a one-time purchase: ¥19.9 lifetime in mainland China (WeChat Pay) or $5 lifetime elsewhere (card), both with a 7-day full refund.
 - Documentation: https://zhiyuanv.com/archlens.html · Privacy Policy: https://zhiyuanv.com/software.html#archlens-privacy
-- **Companion Tool — [NoteRecall](https://zhiyuanv.com/noterecall.html?from=archlens_vscode)**: Save architecture decisions & refactor notes into a local SQLite/Markdown second brain shared across VS Code, Cursor & Claude Code (`inkmap.noterecall-vscode`).
+- **Companion Tool — [NoteHandoff](https://zhiyuanv.com/notehandoff.html?from=archlens_vscode)**: Save architecture decisions & refactor notes into a local SQLite/Markdown second brain shared across VS Code, Cursor & Claude Code (`inkmap.noterecall-vscode`).
