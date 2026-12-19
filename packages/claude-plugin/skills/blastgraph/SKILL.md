@@ -28,4 +28,4 @@ When exploring an unfamiliar repository, read in 5 steps: Entrypoint -> HTTP/API
 
 ## Documentation & Local Studio
 
-Full documentation, polyglot static dependency graph indexer (TS/JS/Python/Go/Rust), and interactive Studio guides: https://zhiyuanv.com/archlens.html and https://github.com/gifts1912/ArchLens.
+Full documentation, polyglot static dependency graph indexer (TS/JS/Python/Go/Rust), and interactive Studio guides: https://zhiyuanv.com/archlens.html and https://github.com/gifts1912/codebase-architecture-code-graph-dependency-impact-analysis-archlens.

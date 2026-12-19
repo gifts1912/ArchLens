@@ -7,7 +7,7 @@
   "websiteUrl": "https://zhiyuanv.com/archlens.html",
   "icons": [
     {
-      "src": "https://raw.githubusercontent.com/gifts1912/ArchLens/main/packages/vscode/images/icon.png",
+      "src": "https://raw.githubusercontent.com/gifts1912/codebase-architecture-code-graph-dependency-impact-analysis-archlens/main/packages/vscode/images/icon.png",
       "mimeType": "image/png",
       "sizes": [
         "256x256"
@@ -15,7 +15,7 @@
     }
   ],
   "repository": {
-    "url": "https://github.com/gifts1912/ArchLens",
+    "url": "https://github.com/gifts1912/codebase-architecture-code-graph-dependency-impact-analysis-archlens",
     "source": "github"
   },
   "packages": [

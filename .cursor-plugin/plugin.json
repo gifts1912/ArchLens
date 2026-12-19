@@ -48,7 +48,7 @@
     "archlens"
   ],
   "skills": "./skills/archlens",
-  "repository": "https://github.com/gifts1912/ArchLens",
+  "repository": "https://github.com/gifts1912/codebase-architecture-code-graph-dependency-impact-analysis-archlens",
   "mcpServers": "./mcp.json",
   "logo": "./packages/claude-plugin/.claude-plugin/icon.png"
 }
